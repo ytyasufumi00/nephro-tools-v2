@@ -131,7 +131,11 @@ st.markdown("""
         color: #f8fafc !important;
         border-radius: 10px !important;
     }
-
+    /* プレースホルダー（薄文字）の色を明るくする */
+    div[data-testid="stTextInput"] input::placeholder {
+        color: #cbd5e1 !important;
+        opacity: 1 !important;
+    }
     /* フッター */
     .footer-note {
         margin-top: 2.5rem;
