@@ -101,23 +101,27 @@ st.markdown("""
         line-height: 1.45;
     }
 
-    /* st.page_link ボタンの近未来デザイン化 */
+   /* st.page_link ボタンの近未来デザイン化 */
     div[data-testid="stPageLink"] a {
-        background: linear-gradient(90deg, rgba(14, 165, 233, 0.18), rgba(30, 58, 138, 0.28)) !important;
-        border: 1px solid rgba(56, 189, 248, 0.4) !important;
+        background: linear-gradient(90deg, rgba(14, 165, 233, 0.28), rgba(30, 58, 138, 0.45)) !important;
+        border: 1px solid rgba(56, 189, 248, 0.6) !important;
         border-radius: 8px !important;
-        color: #e0f2fe !important;
-        font-weight: 600 !important;
         padding: 0.45rem 0.9rem !important;
         margin-bottom: 1.1rem !important;
         transition: all 0.2s ease !important;
         justify-content: center !important;
     }
-    div[data-testid="stPageLink"] a:hover {
-        background: linear-gradient(90deg, rgba(14, 165, 233, 0.4), rgba(56, 189, 248, 0.35)) !important;
-        border-color: #38bdf8 !important;
-        box-shadow: 0 0 14px rgba(56, 189, 248, 0.35) !important;
+    /* ボタン内の文字色を強制的に白くする */
+    div[data-testid="stPageLink"] a,
+    div[data-testid="stPageLink"] a p,
+    div[data-testid="stPageLink"] a span {
         color: #ffffff !important;
+        font-weight: 600 !important;
+    }
+    div[data-testid="stPageLink"] a:hover {
+        background: linear-gradient(90deg, rgba(14, 165, 233, 0.55), rgba(56, 189, 248, 0.5)) !important;
+        border-color: #7dd3fc !important;
+        box-shadow: 0 0 14px rgba(56, 189, 248, 0.45) !important;
     }
 
     /* 検索ボックス */
