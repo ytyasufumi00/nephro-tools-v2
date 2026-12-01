@@ -18,10 +18,17 @@ st.markdown("""
         font-family: 'Inter', 'Hiragino Kaku Gothic ProN', 'Meiryo', sans-serif;
     }
 
-    /* サイドバーのスタイリング */
+   /* サイドバーのスタイリング */
     section[data-testid="stSidebar"] {
-        background-color: rgba(10, 16, 30, 0.92);
-        border-right: 1px solid rgba(56, 189, 248, 0.2);
+        background-color: rgba(10, 16, 30, 0.95) !important;
+        border-right: 1px solid rgba(56, 189, 248, 0.25) !important;
+    }
+    /* サイドバー内の文字・アプリ一覧を明るくする */
+    section[data-testid="stSidebar"] a,
+    section[data-testid="stSidebar"] span,
+    section[data-testid="stSidebar"] p,
+    section[data-testid="stSidebar"] div[data-testid="stSidebarNav"] a span {
+        color: #e2e8f0 !important;
     }
 
     /* ヒーローヘッダー */
