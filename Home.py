@@ -244,13 +244,20 @@ TOOLS = {
             "tags": "overdose 中毒 過量服薬"
         },
     ],
-    "⚡ 電解質・救急・ユーティリティ (Electrolytes, Emergency & Tools)": [
+   "⚡ 電解質・救急・ユーティリティ (Electrolytes, Emergency & Tools)": [
         {
             "title": "血清Na補正シミュレーター",
             "desc": "低Na/高Na血症の補液組成・投与速度による血清Na値の変化を予測します。",
             "path": "pages/04_sodium_calc.py",
             "icon": "💧",
             "tags": "na ナトリウム 補液 電解質"
+        },
+        {
+            "title": "尿中電解質予測システム",
+            "desc": "採血推移・補液・食事・尿量から尿中Na/K・予想尿比重を逆算し、SIADHや塩類喪失などの病態を鑑別します。",
+            "path": "pages/04_urine_calc.py",
+            "icon": "🧪",
+            "tags": "na k 尿 尿中電解質 siadh fena ttkg 補液 電解質 休日"
         },
         {
             "title": "Ca・電解質シミュレーター",
