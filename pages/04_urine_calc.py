@@ -1,7 +1,36 @@
 import streamlit as st
 import streamlit.components.v1 as components
 
-st.set_page_config(page_title="尿中電解質予測システム", layout="wide")
+st.set_page_config(
+    page_title="尿中電解質予測システム",
+    page_icon="💧",
+    layout="wide",
+    initial_sidebar_state="collapsed",
+)
+
+# Streamlit側の余白・ヘッダーを抑えてスマホでも全幅表示するCSS
+st.markdown(
+    """
+    <style>
+      .block-container {
+        padding-top: 0.25rem;
+        padding-bottom: 0rem;
+        padding-left: 0rem;
+        padding-right: 0rem;
+        max-width: 100%;
+      }
+      header[data-testid="stHeader"] {
+        height: 0rem;
+        visibility: hidden;
+      }
+      iframe {
+        width: 100%;
+        border: none;
+      }
+    </style>
+    """,
+    unsafe_allow_html=True,
+)
 
 html_code = r"""
 <!DOCTYPE html>
@@ -2243,6 +2272,262 @@ html_code = r"""
       color: #991b1b;
       animation: step2GlowDanger 2.1s infinite ease-in-out;
     }
+
+    /* =========================================================================
+       スマホ右側見切れ完全防止 ＆ 体重隣接ペア（基準日TBW常時アクティブ）
+       ========================================================================= */
+    html,
+    body {
+      max-width: 100%;
+      overflow-x: hidden;
+    }
+
+    .container,
+    .card,
+    .card-body,
+    .hl-box,
+    .input-block,
+    .calib-item,
+    .dv-mode-grid,
+    .dv-option-card,
+    .dv-mini-box,
+    .sub-white-box,
+    .slot-card,
+    .slot-top,
+    .slot-vol-group,
+    .ai-sec,
+    .sec2-block,
+    .diff-card,
+    .triage-card,
+    .issue-card {
+      min-width: 0;
+      max-width: 100%;
+    }
+
+    /* 長い見出し・ラベルがスマホで横幅を押し広げないよう折り返しを許可 */
+    .block-title {
+      white-space: normal;
+      overflow-wrap: anywhere;
+      line-height: 1.35;
+    }
+
+    .field-label {
+      flex-wrap: wrap;
+      row-gap: 3px;
+    }
+
+    .field-label span:first-child {
+      white-space: normal;
+      overflow-wrap: anywhere;
+    }
+
+    .field-sub-hint {
+      font-size: 10px;
+      color: var(--text-muted);
+      font-weight: 700;
+      white-space: nowrap;
+    }
+
+    .num-row {
+      min-width: 0;
+      max-width: 100%;
+    }
+
+    .num-row .input-md,
+    .num-row .vol-spinner {
+      min-width: 0;
+    }
+
+    .dv-option-head {
+      flex-wrap: wrap;
+      row-gap: 5px;
+      min-height: 0;
+    }
+
+    .dv-radio-label {
+      min-width: 0;
+      flex: 1 1 160px;
+      line-height: 1.3;
+    }
+
+    .dv-radio-label span {
+      white-space: normal;
+      overflow-wrap: anywhere;
+    }
+
+    .dv-preview-bar {
+      min-height: 0;
+      row-gap: 3px;
+    }
+
+    .dv-preview-bar span {
+      max-width: 100%;
+      overflow-wrap: anywhere;
+    }
+
+    /* 体重隣接ペア（基準日体重はIn/Outモード中もTBW共通基準としてくっきり維持） */
+    .weight-pair-actions {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      flex-shrink: 0;
+    }
+
+    .base-always-tag {
+      font-style: normal;
+      font-size: 9px;
+      font-weight: 800;
+      color: #0f766e;
+      background-color: #ccfbf1;
+      padding: 1px 4px;
+      border-radius: 4px;
+      margin-left: 2px;
+    }
+
+    .weight-lab-pair {
+      gap: 6px;
+    }
+
+    /* 左カード（体重）が未選択のときはカード全体のopacityを落とさず、本日体重側・ヘッダー・プレビューのみグレーアウト */
+    #dv-card-weight.dv-inactive {
+      opacity: 1;
+      filter: none;
+      background-color: #f8fafc;
+      border-color: #cbd5e1;
+      border-style: dashed;
+    }
+
+    #dv-card-weight.dv-inactive .dv-dim-target {
+      opacity: 0.45;
+      filter: grayscale(85%);
+      transition: opacity 0.18s ease, filter 0.18s ease;
+    }
+
+    #dv-card-weight.dv-inactive:hover .dv-dim-target {
+      opacity: 0.75;
+      filter: grayscale(35%);
+    }
+
+    #dv-card-weight.dv-inactive .weight-base-cell {
+      opacity: 1;
+      filter: none;
+    }
+
+    #dv-card-weight.dv-inactive .weight-base-cell .input-lab {
+      border-color: #0f766e;
+      background-color: #ffffff;
+    }
+
+    /* モバイル幅（Streamlitスマホiframe内の約300〜420px含む）専用最適化 */
+    @media (max-width: 640px) {
+      .app-header {
+        padding: 10px 10px;
+      }
+
+      .brand-title {
+        font-size: 14px;
+      }
+
+      .btn-preset {
+        white-space: normal;
+        text-align: left;
+        font-size: 11px;
+        line-height: 1.3;
+      }
+
+      .container {
+        margin-top: 10px;
+        padding: 0 6px;
+        gap: 10px;
+      }
+
+      .card-header {
+        padding: 9px 10px;
+      }
+
+      .card-title {
+        font-size: 13.5px;
+      }
+
+      .card-body {
+        padding: 10px 9px;
+        gap: 10px;
+      }
+
+      .input-block {
+        padding: 9px 9px;
+      }
+
+      .dv-option-card {
+        padding: 9px 9px;
+      }
+
+      .dv-mini-box,
+      .calib-item,
+      .sub-white-box {
+        padding: 8px 8px;
+      }
+
+      .slot-top {
+        padding: 8px 9px;
+      }
+
+      .slot-select-wrap {
+        flex: 1 1 100%;
+        min-width: 0;
+      }
+
+      .slot-vol-group {
+        margin-left: 0;
+        width: 100%;
+        justify-content: space-between;
+      }
+
+      input[type="number"].vol-spinner {
+        width: 92px;
+        font-size: 13.5px;
+      }
+
+      #block-iv .block-head,
+      #block-diet .block-head,
+      #block-urine .block-head,
+      #block-diuretic .block-head {
+        flex-wrap: wrap;
+        min-height: 0;
+      }
+
+      .btn-copy {
+        white-space: normal;
+        text-align: center;
+        font-size: 11.5px;
+        padding: 7px 10px;
+      }
+
+      .step-summary {
+        padding: 9px 10px;
+      }
+
+      .step-accordion-body {
+        padding: 10px 9px;
+      }
+
+      .ai-stack {
+        padding: 10px 9px;
+      }
+
+      .ai-sec {
+        padding: 10px 10px;
+      }
+
+      .ai-mode-pill {
+        white-space: normal;
+        border-radius: 8px;
+      }
+
+      .diff-grid {
+        grid-template-columns: 1fr;
+      }
+    }
   </style>
 </head>
 <body>
@@ -2382,10 +2667,10 @@ html_code = r"""
           </div>
         </div>
 
-        <!-- (4) 体格キャリブレーション・共通非腎性ロス ＆ 水分収支(ΔV)の2択ブロック -->
+        <!-- (4) 体格キャリブレーション・水分収支(ΔV)の2択 ＆ 共通非腎性ロス -->
         <div id="block-calib" class="hl-box input-block">
           <div class="block-head" style="border-bottom:1px solid var(--border-light); padding-bottom:7px;">
-            <span class="block-title">⚖️ 体格キャリブレーション・共通水分ロス ＆ 水分収支（ΔV）の算出方法</span>
+            <span class="block-title">⚖️ 体格・体重 ＆ 水分収支（ΔV）の算出方法</span>
             <div class="calib-pills-row">
               <span id="tbw-badge" class="pill-info">基準TBW: 32.3 L</span>
               <span id="edelman-mini-hint" class="pill-info neutral">K40≒Na+1.4</span>
@@ -2394,12 +2679,12 @@ html_code = r"""
             </div>
           </div>
 
-          <!-- 共通項目 上段（TBW・eGFR・推算Cr産生量へ常に使用） -->
-          <div class="calib-grid-3">
+          <!-- 共通項目 上段（体格・身長・年齢：2列） -->
+          <div class="calib-grid-2">
             <div class="calib-item">
               <div class="field-label">
                 <span>体格・性別</span>
-                <span style="font-size:10px; color:#0f766e; font-weight:800;">TBW・eGFR算出用</span>
+                <span class="field-sub-hint" style="color:#0f766e; font-weight:800;">TBW・eGFR用</span>
               </div>
               <select id="input-body-type" class="select-md" aria-label="体格・性別">
                 <option value="adult_male">成人男性</option>
@@ -2412,81 +2697,54 @@ html_code = r"""
             <div class="calib-item">
               <div class="field-label">
                 <span>身長 (cm) / 年齢 (歳)</span>
-                <span style="font-size:10px; color:#64748b;">Watson式TBW</span>
+                <span class="field-sub-hint">Watson式TBW</span>
               </div>
-              <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px;">
+              <div style="display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:6px;">
                 <input type="number" id="input-height" class="input-md" value="156" step="0.5" min="80" max="230" aria-label="身長" />
                 <input type="number" id="input-age" class="input-md" value="78" step="1" min="15" max="120" aria-label="年齢" />
               </div>
             </div>
-
-            <div class="calib-item">
-              <div class="field-label">
-                <span>基準日の体重</span>
-                <span style="font-size:10px; color:#64748b;">TBW基準・本日体重へ同期</span>
-              </div>
-              <div class="num-row">
-                <input type="number" id="input-weight-base" class="input-md" value="72.0" step="0.1" min="15" max="250" />
-                <span class="unit-text">kg</span>
-              </div>
-            </div>
           </div>
 
-          <!-- 共通項目 下段（不感蒸泄・排便ロス：両モード共通で質量保存計算に使用） -->
-          <div class="calib-grid-2">
-            <div class="calib-item">
-              <div class="field-label">
-                <span>🌡️ 不感蒸泄（1日平均・両モード共通）</span>
-                <span style="font-size:10px; color:#64748b;">標準 550 mL/日（発熱時は増量）</span>
-              </div>
-              <div class="num-row" style="justify-content:space-between;">
-                <input type="number" id="input-insensible" class="vol-spinner" value="550" step="50" min="0" max="3000" />
-                <span class="unit-text">mL/日</span>
-              </div>
-            </div>
-
-            <div class="calib-item">
-              <div class="field-label">
-                <span>💧 排便・その他水分ロス（1日平均・両モード共通）</span>
-                <span style="font-size:10px; color:#64748b;">下痢・ドレーン排液など</span>
-              </div>
-              <div class="num-row" style="justify-content:space-between;">
-                <input type="number" id="input-stool" class="vol-spinner" value="0" step="100" min="0" max="5000" />
-                <span class="unit-text">mL/日</span>
-              </div>
-            </div>
-          </div>
-
-          <!-- 水分収支(ΔV)の算出方法：純粋な「実測体重 vs 実測尿量」2択（未選択側はグレーアウト・クリック即切替） -->
+          <!-- 水分収支(ΔV)の算出方法：純粋な「実測体重(基準日→本日隣接) vs 実測尿量」2択 -->
           <div class="dv-mode-section-lbl">
-            <span>💧 水分収支（ΔV）の決定方法を選択（未選択側はグレーアウト・クリックで即切替）</span>
-            <span style="font-size:10.5px; font-weight:700; color:#64748b;">実測体重→予測尿量を逆算 ／ 実測尿量→水分収支(予測体重)を逆算</span>
+            <span>💧 水分収支（ΔV）の決定方法（未選択側はグレーアウト・タップで切替）</span>
+            <span class="field-sub-hint">実測体重→予測尿量 ／ 実測尿量→予測体重</span>
           </div>
 
           <div class="dv-mode-grid">
-            <!-- 左カード：実測体重モード（デフォルト） -->
+            <!-- 左カード：実測体重モード（基準日体重と本日実測体重を隣接配置） -->
             <div id="dv-card-weight" class="dv-option-card dv-active" onclick="setDeltaVMode('weight')">
-              <div class="dv-option-head">
+              <div class="dv-option-head dv-dim-target">
                 <label class="dv-radio-label">
                   <input type="radio" name="dv-mode" id="dv-mode-weight" value="weight" checked onchange="setDeltaVMode('weight')" />
-                  <span>⚖️ 実測体重から算出（ΔV ＝ 体重差）</span>
+                  <span>⚖️ 実測体重から算出（ΔV＝体重差）</span>
                 </label>
                 <span id="dv-weight-state-badge" class="dv-state-badge">✓ 採用中</span>
               </div>
 
-              <div class="dv-mini-box">
+              <div class="dv-mini-box weight-pair-box">
                 <div class="field-label">
-                  <span>本日の実測体重（±0.0 kgもそのまま採用）</span>
-                  <button type="button" class="btn-sync-sm" onclick="event.stopPropagation(); syncTodayWeightToBase()">基準日と同値に同期</button>
+                  <span>体重推移（kg）</span>
+                  <div class="weight-pair-actions">
+                    <span id="weight-diff-pill" class="pill-info neutral" style="padding:2px 6px;">±0.0 kg</span>
+                    <button type="button" class="btn-sync-sm" onclick="event.stopPropagation(); syncTodayWeightToBase()">同値同期</button>
+                  </div>
                 </div>
-                <div class="num-row">
-                  <input type="number" id="input-weight-today" class="input-md" value="72.0" step="0.1" min="15" max="250" />
-                  <span class="unit-text">kg</span>
-                  <span id="weight-diff-pill" class="pill-info neutral" style="padding:2px 7px;">±0.0 kg</span>
+                <div class="lab-pair weight-lab-pair">
+                  <div class="weight-base-cell" onclick="event.stopPropagation()">
+                    <span class="lab-sub-lbl">基準日 <em class="base-always-tag">TBW共通</em></span>
+                    <input type="number" id="input-weight-base" class="input-lab" value="72.0" step="0.1" min="15" max="250" aria-label="基準日の体重" />
+                  </div>
+                  <span class="arrow-sep dv-dim-target">→</span>
+                  <div class="weight-today-cell dv-dim-target">
+                    <span class="lab-sub-lbl">本日実測</span>
+                    <input type="number" id="input-weight-today" class="input-lab" value="72.0" step="0.1" min="15" max="250" aria-label="本日の実測体重" />
+                  </div>
                 </div>
               </div>
 
-              <div id="dv-weight-preview" class="dv-preview-bar">
+              <div id="dv-weight-preview" class="dv-preview-bar dv-dim-target">
                 <span>実測体重差 ΔV: <strong>±0 mL</strong></span>
                 <span>→ 予測1日尿量: <strong>2,030 mL/日</strong></span>
               </div>
@@ -2497,15 +2755,15 @@ html_code = r"""
               <div class="dv-option-head">
                 <label class="dv-radio-label">
                   <input type="radio" name="dv-mode" id="dv-mode-io" value="io" onchange="setDeltaVMode('io')" />
-                  <span>🚽 In/Out収支から算出（1日実測尿量）</span>
+                  <span>🚽 In/Out収支（1日実測尿量）</span>
                 </label>
-                <span id="dv-io-state-badge" class="dv-state-badge">未使用（クリックで切替）</span>
+                <span id="dv-io-state-badge" class="dv-state-badge">未使用（タップ切替）</span>
               </div>
 
               <div class="dv-mini-box">
                 <div class="field-label">
-                  <span>1日平均尿量（実測・下段の尿量欄と連動）</span>
-                  <span id="urine-top-hr-pill" class="pill-info neutral" style="padding:2px 7px;">84.6 mL/hr</span>
+                  <span>1日平均尿量（下段と連動）</span>
+                  <span id="urine-top-hr-pill" class="pill-info neutral" style="padding:2px 6px;">84.6 mL/hr</span>
                 </div>
                 <div class="num-row">
                   <input type="number" id="urine-ml-top" class="input-md" style="text-align:right; font-weight:800;" value="2030" step="100" min="100" max="10000" />
@@ -2516,6 +2774,31 @@ html_code = r"""
               <div id="dv-io-preview" class="dv-preview-bar">
                 <span>In/Out収支 ΔV: <strong>±0 mL</strong></span>
                 <span>→ 予測本日体重: <strong>72.0 kg</strong></span>
+              </div>
+            </div>
+          </div>
+
+          <!-- 共通項目 下段（不感蒸泄・排便ロス：両モード共通で質量保存計算に使用） -->
+          <div class="calib-grid-2">
+            <div class="calib-item">
+              <div class="field-label">
+                <span>🌡️ 不感蒸泄（1日・共通）</span>
+                <span class="field-sub-hint">標準550 / 発熱時増量</span>
+              </div>
+              <div class="num-row" style="justify-content:space-between;">
+                <input type="number" id="input-insensible" class="vol-spinner" value="550" step="50" min="0" max="3000" />
+                <span class="unit-text">mL/日</span>
+              </div>
+            </div>
+
+            <div class="calib-item">
+              <div class="field-label">
+                <span>💧 排便・他ロス（1日・共通）</span>
+                <span class="field-sub-hint">下痢・ドレーン等</span>
+              </div>
+              <div class="num-row" style="justify-content:space-between;">
+                <input type="number" id="input-stool" class="vol-spinner" value="0" step="100" min="0" max="5000" />
+                <span class="unit-text">mL/日</span>
               </div>
             </div>
           </div>
@@ -2563,7 +2846,7 @@ html_code = r"""
         <!-- (5) 補液ブロック -->
         <div id="block-iv" class="hl-box input-block">
           <div class="block-head">
-            <span class="block-title">💉 投与補液（17製剤マスタ・複数ルート対応・1日投与量）</span>
+            <span class="block-title">💉 投与補液（20製剤マスタ・混注対応・1日投与量）</span>
             <span id="chip-iv" class="status-chip chip-ok">適正</span>
           </div>
 
@@ -2760,7 +3043,10 @@ html_code = r"""
       { id: "d5w",         name: "5%ブドウ糖液 (5%Tz)",                 short: "5%ブドウ糖液",   na: 0,   k: 0,  effCation: 0 },
       { id: "bfreed",      name: "ビーフリード (アミノ酸・糖加維持液)", short: "ビーフリード",   na: 35,  k: 20, effCation: 55 },
       { id: "elneopa_1",   name: "エルネオパNF1号 (高カロリー輸液)",    short: "エルネオパNF1号", na: 50,  k: 22, effCation: 72 },
-      { id: "elneopa_2",   name: "エルネオパNF2号 (高カロリー輸液)",    short: "エルネオパNF2号", na: 50,  k: 27, effCation: 77 }
+      { id: "elneopa_2",   name: "エルネオパNF2号 (高カロリー輸液)",    short: "エルネオパNF2号", na: 50,   k: 27,   effCation: 77 },
+      { id: "nacl_10pct",  name: "10%NaCl注 (混注・20mL=34.2mEq)",      short: "10%NaCl",        na: 1711, k: 0,    effCation: 1711, isAdditive: true, step: 20 },
+      { id: "kcl_1meq",    name: "KCl補正液 1mEq/mL (混注・20mL=20mEq)", short: "KCl補正液",      na: 0,    k: 1000, effCation: 1000, isAdditive: true, step: 10 },
+      { id: "aspara_k",    name: "アスパラカリウム注 (混注・10mL=10mEq)", short: "アスパラK注",    na: 0,    k: 1000, effCation: 1000, isAdditive: true, step: 10 }
     ];
 
     const DIET_PRESETS = {
@@ -2894,8 +3180,8 @@ html_code = r"""
         ioCard.classList.toggle("dv-active", !isWeight);
         ioCard.classList.toggle("dv-inactive", isWeight);
       }
-      if (wBadge) wBadge.textContent = isWeight ? "✓ 採用中" : "未使用（クリックで切替）";
-      if (ioBadge) ioBadge.textContent = !isWeight ? "✓ 採用中" : "未使用（クリックで切替）";
+      if (wBadge) wBadge.textContent = isWeight ? "✓ 採用中" : "未使用（タップ切替）";
+      if (ioBadge) ioBadge.textContent = !isWeight ? "✓ 採用中" : "未使用（タップ切替）";
     }
 
     function syncUrineInputsFromUser(val, switchToIo) {
@@ -3127,9 +3413,9 @@ html_code = r"""
           acc.volMl += s.dailyMl;
           acc.naMeq += (s.dailyMl / 1000) * f.na;
           acc.kMeq += (s.dailyMl / 1000) * f.k;
-          if (f.na <= 90 && s.dailyMl > 0) acc.hasHypotonic = true;
-          if (f.na >= 130 && f.na <= 160 && s.dailyMl > 0) acc.hasIsotonic = true;
-          if (f.na >= 400 && s.dailyMl > 0) acc.hasHypertonic = true;
+          if (!f.isAdditive && f.na <= 90 && s.dailyMl > 0) acc.hasHypotonic = true;
+          if (!f.isAdditive && f.na >= 130 && f.na <= 160 && s.dailyMl > 0) acc.hasIsotonic = true;
+          if ((f.na >= 400 || (f.isAdditive && f.na > 0)) && s.dailyMl > 0) acc.hasHypertonic = true;
           return acc;
         },
         { volMl: 0, naMeq: 0, kMeq: 0, hasHypotonic: false, hasIsotonic: false, hasHypertonic: false }
@@ -4530,7 +4816,7 @@ html_code = r"""
         let b2 = 10; const rb2 = [];
         if (r.cationContrib > 3.0) { b2 += 34; rb2.push("電解質貯留が上昇主因（電解質寄与 +" + r.cationContrib.toFixed(1) + " mEq/L）"); }
         else if (r.cationContrib > 1.5) { b2 += 20; rb2.push("電解質負荷寄与あり（+" + r.cationContrib.toFixed(1) + " mEq/L）"); }
-        if (r.ivDaily.hasHypertonic) { b2 += 26; rb2.push("3%NaCl（高張食塩液）投与中"); }
+        if (r.ivDaily.hasHypertonic) { b2 += 26; rb2.push("高張Na製剤（3%NaCl・10%NaCl等）投与中"); }
         else if (r.ivDaily.hasIsotonic) { b2 += 14; rb2.push("等張液（生食・リンゲル等）投与中"); }
         if (r.inDailyNaMeq >= 200) { b2 += 14; rb2.push("高Na投与総量（" + Math.round(r.inDailyNaMeq) + " mEq/日）"); }
         if (r.deltaK > 0 || r.inDailyKMeq >= 40) { b2 += 12; rb2.push("K補充/上昇に伴うEdelman効果（K 40 mEq保持 ≒ S-Na +" + r.naRisePer40K.toFixed(1) + "）"); }
@@ -4812,13 +5098,19 @@ html_code = r"""
           const sel = card.querySelector(".slot-select");
           if (sel && document.activeElement !== sel && sel.value !== slot.fluidId) sel.value = slot.fluidId;
           const inp = card.querySelector(".vol-spinner");
-          if (inp && document.activeElement !== inp && Number(inp.value) !== slot.dailyMl) inp.value = String(slot.dailyMl);
+          if (inp) {
+            inp.step = String(f.step || 100);
+            if (document.activeElement !== inp && Number(inp.value) !== slot.dailyMl) inp.value = String(slot.dailyMl);
+          }
           const pill = card.querySelector(".total-pill");
           if (pill) pill.textContent = "期間計(" + days + "日): " + periodMl.toLocaleString() + " mL";
           const btm = card.querySelector(".slot-bottom");
           if (btm) {
+            const leftInfo = f.isAdditive
+              ? "混注(1日): <strong>Na " + Math.round((slot.dailyMl / 1000) * f.na) + " / K " + Math.round((slot.dailyMl / 1000) * f.k) + " mEq</strong> ｜ 刻み <strong>" + (f.step || 10) + " mL</strong>"
+              : "1日平均: <strong>" + (slot.dailyMl / 24).toFixed(1) + " mL/hr</strong> ｜ 有効陽イオン <strong>" + f.effCation + " mEq/L</strong>";
             btm.innerHTML =
-              "<span>1日平均: <strong>" + (slot.dailyMl / 24).toFixed(1) + " mL/hr</strong> ｜ 有効陽イオン <strong>" + f.effCation + " mEq/L</strong></span>" +
+              "<span>" + leftInfo + "</span>" +
               "<span>期間総負荷(" + days + "日): <strong>Na " + periodNa + " mEq / K " + periodK + " mEq</strong></span>";
           }
         });
@@ -4843,14 +5135,16 @@ html_code = r"""
                 "</div>" +
                 '<div class="slot-vol-group">' +
                   '<span style="font-size:11.5px; font-weight:700; color:#475569;">1日量:</span>' +
-                  '<input type="number" class="vol-spinner" value="' + slot.dailyMl + '" step="100" min="0" max="10000" onchange="onIvVolChange(' + idx + ', this.value)" oninput="onIvVolChange(' + idx + ', this.value)" />' +
+                  '<input type="number" class="vol-spinner" value="' + slot.dailyMl + '" step="' + (f.step || 100) + '" min="0" max="10000" onchange="onIvVolChange(' + idx + ', this.value)" oninput="onIvVolChange(' + idx + ', this.value)" />' +
                   '<span class="unit-text">mL/日</span>' +
                   '<span class="total-pill">期間計(' + days + "日): " + periodMl.toLocaleString() + " mL</span>" +
                   (state.ivSlots.length > 1 ? '<button type="button" class="btn-remove" onclick="removeIvSlot(' + idx + ')" title="削除">×</button>' : "") +
                 "</div>" +
               "</div>" +
               '<div class="slot-bottom">' +
-                "<span>1日平均: <strong>" + (slot.dailyMl / 24).toFixed(1) + " mL/hr</strong> ｜ 有効陽イオン <strong>" + f.effCation + " mEq/L</strong></span>" +
+                "<span>" + (f.isAdditive
+                  ? "混注(1日): <strong>Na " + Math.round((slot.dailyMl / 1000) * f.na) + " / K " + Math.round((slot.dailyMl / 1000) * f.k) + " mEq</strong> ｜ 刻み <strong>" + (f.step || 10) + " mL</strong>"
+                  : "1日平均: <strong>" + (slot.dailyMl / 24).toFixed(1) + " mL/hr</strong> ｜ 有効陽イオン <strong>" + f.effCation + " mEq/L</strong>") + "</span>" +
                 "<span>期間総負荷(" + days + "日): <strong>Na " + periodNa + " mEq / K " + periodK + " mEq</strong></span>" +
               "</div>" +
             "</div>"
@@ -5622,4 +5916,4 @@ html_code = r"""
 </html>
 """
 
-components.html(html_code, height=1950, scrolling=True)
+components.html(html_code, height=2100, scrolling=True)
