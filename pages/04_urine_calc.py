@@ -2528,6 +2528,133 @@ html_code = r"""
         grid-template-columns: 1fr;
       }
     }
+
+    /* =========================================================================
+       症例リセットボタン ＆ 必須未入力項目の強い発光強調（レイアウトシフトゼロ）
+       ========================================================================= */
+    .btn-preset-reset {
+      background-color: rgba(153, 27, 27, 0.78);
+      border-color: #fca5a5;
+      color: #ffffff;
+      font-weight: 800;
+    }
+
+    .btn-preset-reset:hover {
+      background-color: #dc2626;
+      border-color: #fecaca;
+    }
+
+    .btn-preset-reset.active {
+      background-color: #dc2626;
+      border-color: #fef08a;
+      color: #ffffff;
+      box-shadow: 0 0 0 2px rgba(254, 240, 138, 0.45);
+    }
+
+    @keyframes reqMissingPulse {
+      0%, 100% {
+        box-shadow: inset 0 0 0 2px #dc2626, 0 0 0 2px rgba(220, 38, 38, 0.55), 0 0 8px rgba(239, 68, 68, 0.45);
+      }
+      50% {
+        box-shadow: inset 0 0 0 2px #ef4444, 0 0 0 5px rgba(239, 68, 68, 0.35), 0 0 16px rgba(220, 38, 38, 0.65);
+      }
+    }
+
+    .req-missing-input {
+      border-color: #dc2626 !important;
+      background-color: #fff1f2 !important;
+      animation: reqMissingPulse 1.35s infinite ease-in-out;
+    }
+
+    select.req-missing-input {
+      color: #b91c1c !important;
+      font-weight: 800;
+    }
+
+    .req-missing-input::placeholder {
+      color: #dc2626;
+      font-weight: 800;
+      opacity: 0.9;
+    }
+
+    .req-missing-input:focus {
+      border-color: #b91c1c !important;
+      background-color: #ffffff !important;
+      box-shadow: inset 0 0 0 2px #dc2626, 0 0 0 4px rgba(220, 38, 38, 0.32) !important;
+      animation: none;
+    }
+
+    .hl-box.has-missing-req {
+      border-color: #f87171;
+      border-left-color: #dc2626;
+      background-color: #fff5f5;
+    }
+
+    /* 結果画面：必須未入力アラートパネル */
+    .missing-result-banner {
+      background: linear-gradient(135deg, #fef2f2 0%, #fff7ed 100%);
+      border: 2px solid #ef4444;
+      border-left: 5px solid #dc2626;
+      border-radius: var(--radius-md);
+      padding: 18px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .missing-result-title {
+      font-size: 14.5px;
+      font-weight: 800;
+      color: #991b1b;
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .missing-result-desc {
+      font-size: 12.5px;
+      color: #7f1d1d;
+      line-height: 1.6;
+    }
+
+    .missing-jump-grid {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .btn-missing-jump {
+      border: 1.5px solid #ef4444;
+      background-color: #ffffff;
+      color: #991b1b;
+      font-size: 12px;
+      font-weight: 800;
+      padding: 6px 12px;
+      border-radius: 999px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      transition: all 0.14s;
+      box-shadow: 0 1px 3px rgba(220, 38, 38, 0.14);
+    }
+
+    .btn-missing-jump:hover {
+      background-color: #dc2626;
+      color: #ffffff;
+      transform: translateY(-1px);
+    }
+
+    .missing-placeholder-box {
+      background-color: #fff5f5;
+      border: 1px dashed #fca5a5;
+      border-radius: 8px;
+      padding: 12px 14px;
+      font-size: 12px;
+      font-weight: 700;
+      color: #991b1b;
+    }
   </style>
 </head>
 <body>
@@ -2543,8 +2670,9 @@ html_code = r"""
       </div>
 
       <div class="preset-bar">
-        <span class="preset-label">症例テスト (5種):</span>
-        <button type="button" id="preset-ok_k" class="btn-preset active" onclick="applyCasePreset('ok_k')">① 低Na適正改善＋腎性K喪失・CKD (24h)</button>
+        <span class="preset-label">症例テスト:</span>
+        <button type="button" id="preset-reset" class="btn-preset btn-preset-reset active" onclick="resetCaseInputs(true)">🔄 症例リセット（全消去）</button>
+        <button type="button" id="preset-ok_k" class="btn-preset" onclick="applyCasePreset('ok_k')">① 低Na適正改善＋腎性K喪失・CKD (24h)</button>
         <button type="button" id="preset-csw" class="btn-preset" onclick="applyCasePreset('csw')">② 腎性塩類喪失・CKD合併・低Na悪化 (72h)</button>
         <button type="button" id="preset-siadh" class="btn-preset" onclick="applyCasePreset('siadh')">③ SIADH疑い (48h)</button>
         <button type="button" id="preset-ods" class="btn-preset" onclick="applyCasePreset('ods')">④ 低Na過補正・ODS緊急警戒 (24h)</button>
@@ -2593,12 +2721,12 @@ html_code = r"""
             <div class="lab-pair">
               <div>
                 <span class="lab-sub-lbl">基準日</span>
-                <input type="number" id="na-base" class="input-lab" value="121" step="1" min="80" max="200" />
+                <input type="number" id="na-base" class="input-lab" value="" placeholder="必須" step="1" min="80" max="200" />
               </div>
               <span class="arrow-sep">→</span>
               <div>
                 <span class="lab-sub-lbl">本日</span>
-                <input type="number" id="na-today" class="input-lab" value="124" step="1" min="80" max="200" />
+                <input type="number" id="na-today" class="input-lab" value="" placeholder="必須" step="1" min="80" max="200" />
               </div>
             </div>
             <div class="mini-meta">
@@ -2616,12 +2744,12 @@ html_code = r"""
             <div class="lab-pair">
               <div>
                 <span class="lab-sub-lbl">基準日</span>
-                <input type="number" id="k-base" class="input-lab" value="3.4" step="0.1" min="1.0" max="9.5" />
+                <input type="number" id="k-base" class="input-lab" value="" placeholder="必須" step="0.1" min="1.0" max="9.5" />
               </div>
               <span class="arrow-sep">→</span>
               <div>
                 <span class="lab-sub-lbl">本日</span>
-                <input type="number" id="k-today" class="input-lab" value="3.2" step="0.1" min="1.0" max="9.5" />
+                <input type="number" id="k-today" class="input-lab" value="" placeholder="必須" step="0.1" min="1.0" max="9.5" />
               </div>
             </div>
             <div class="mini-meta">
@@ -2641,18 +2769,18 @@ html_code = r"""
                 <div class="lab-pair">
                   <div>
                     <span class="lab-sub-lbl">基準日 Cr</span>
-                    <input type="number" id="cr-base" class="input-lab" value="1.30" step="0.01" min="0.1" max="20.0" />
+                    <input type="number" id="cr-base" class="input-lab" value="" placeholder="必須" step="0.01" min="0.1" max="20.0" />
                   </div>
                   <span class="arrow-sep">→</span>
                   <div>
                     <span class="lab-sub-lbl">本日 Cr</span>
-                    <input type="number" id="cr-today" class="input-lab" value="1.50" step="0.01" min="0.1" max="20.0" />
+                    <input type="number" id="cr-today" class="input-lab" value="" placeholder="必須" step="0.01" min="0.1" max="20.0" />
                   </div>
                 </div>
               </div>
               <div>
                 <span class="lab-sub-lbl">本日 BUN (mg/dL)</span>
-                <input type="number" id="bun-today" class="input-lab" value="32" step="1" min="1" max="200" />
+                <input type="number" id="bun-today" class="input-lab" value="" placeholder="必須" step="1" min="1" max="200" />
               </div>
               <div>
                 <span class="lab-sub-lbl">本日 UA (任意)</span>
@@ -2687,10 +2815,11 @@ html_code = r"""
                 <span class="field-sub-hint" style="color:#0f766e; font-weight:800;">TBW・eGFR用</span>
               </div>
               <select id="input-body-type" class="select-md" aria-label="体格・性別">
+                <option value="" selected>-- 選択してください（必須） --</option>
                 <option value="adult_male">成人男性</option>
                 <option value="adult_female">成人女性</option>
                 <option value="elderly_male">高齢男性</option>
-                <option value="elderly_female" selected>高齢女性</option>
+                <option value="elderly_female">高齢女性</option>
               </select>
             </div>
 
@@ -2700,8 +2829,8 @@ html_code = r"""
                 <span class="field-sub-hint">Watson式TBW</span>
               </div>
               <div style="display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:6px;">
-                <input type="number" id="input-height" class="input-md" value="156" step="0.5" min="80" max="230" aria-label="身長" />
-                <input type="number" id="input-age" class="input-md" value="78" step="1" min="15" max="120" aria-label="年齢" />
+                <input type="number" id="input-height" class="input-md" value="" placeholder="任意 cm" step="0.5" min="80" max="230" aria-label="身長" />
+                <input type="number" id="input-age" class="input-md" value="" placeholder="任意 歳" step="1" min="15" max="120" aria-label="年齢" />
               </div>
             </div>
           </div>
@@ -2734,12 +2863,12 @@ html_code = r"""
                 <div class="lab-pair weight-lab-pair">
                   <div class="weight-base-cell" onclick="event.stopPropagation()">
                     <span class="lab-sub-lbl">基準日 <em class="base-always-tag">TBW共通</em></span>
-                    <input type="number" id="input-weight-base" class="input-lab" value="72.0" step="0.1" min="15" max="250" aria-label="基準日の体重" />
+                    <input type="number" id="input-weight-base" class="input-lab" value="" placeholder="必須" step="0.1" min="15" max="250" aria-label="基準日の体重" />
                   </div>
                   <span class="arrow-sep dv-dim-target">→</span>
                   <div class="weight-today-cell dv-dim-target">
                     <span class="lab-sub-lbl">本日実測</span>
-                    <input type="number" id="input-weight-today" class="input-lab" value="72.0" step="0.1" min="15" max="250" aria-label="本日の実測体重" />
+                    <input type="number" id="input-weight-today" class="input-lab" value="" placeholder="必須" step="0.1" min="15" max="250" aria-label="本日の実測体重" />
                   </div>
                 </div>
               </div>
@@ -2766,7 +2895,7 @@ html_code = r"""
                   <span id="urine-top-hr-pill" class="pill-info neutral" style="padding:2px 6px;">84.6 mL/hr</span>
                 </div>
                 <div class="num-row">
-                  <input type="number" id="urine-ml-top" class="input-md" style="text-align:right; font-weight:800;" value="2030" step="100" min="100" max="10000" />
+                  <input type="number" id="urine-ml-top" class="input-md" style="text-align:right; font-weight:800;" value="" placeholder="必須" step="100" min="100" max="10000" />
                   <span class="unit-text">mL/日</span>
                 </div>
               </div>
@@ -2786,7 +2915,7 @@ html_code = r"""
                 <span class="field-sub-hint">標準550 / 発熱時増量</span>
               </div>
               <div class="num-row" style="justify-content:space-between;">
-                <input type="number" id="input-insensible" class="vol-spinner" value="550" step="50" min="0" max="3000" />
+                <input type="number" id="input-insensible" class="vol-spinner" value="" placeholder="550" step="50" min="0" max="3000" />
                 <span class="unit-text">mL/日</span>
               </div>
             </div>
@@ -2797,7 +2926,7 @@ html_code = r"""
                 <span class="field-sub-hint">下痢・ドレーン等</span>
               </div>
               <div class="num-row" style="justify-content:space-between;">
-                <input type="number" id="input-stool" class="vol-spinner" value="0" step="100" min="0" max="5000" />
+                <input type="number" id="input-stool" class="vol-spinner" value="" placeholder="0" step="100" min="0" max="5000" />
                 <span class="unit-text">mL/日</span>
               </div>
             </div>
@@ -2875,15 +3004,15 @@ html_code = r"""
                   <label for="diet-preset" class="field-label" style="margin-bottom:4px;">食事種別（1日基準）</label>
                   <select id="diet-preset" class="select-md">
                     <option value="regular">常食 [水1000 / Na135 / K65]</option>
-                    <option value="low_salt" selected>減塩・腎臓病食 [水950 / Na94 / K38]</option>
-                    <option value="npo">絶食・なし [水0 / Na0 / K0]</option>
+                    <option value="low_salt">減塩・腎臓病食 [水950 / Na94 / K38]</option>
+                    <option value="npo" selected>絶食・なし [水0 / Na0 / K0]</option>
                     <option value="enteral_1000">経腸栄養 1000kcal [水800 / Na45 / K35]</option>
                   </select>
                 </div>
                 <div class="num-row" style="justify-content:space-between;">
                   <span class="field-label">摂取率:</span>
                   <div class="num-row">
-                    <input type="number" id="diet-pct" class="vol-spinner" value="40" step="10" min="0" max="200" />
+                    <input type="number" id="diet-pct" class="vol-spinner" value="" placeholder="0" step="10" min="0" max="200" />
                     <span class="unit-text">%</span>
                   </div>
                 </div>
@@ -2898,7 +3027,7 @@ html_code = r"""
                 <div class="num-row" style="justify-content:space-between;">
                   <span class="field-label">飲水量:</span>
                   <div class="num-row">
-                    <input type="number" id="drink-ml" class="vol-spinner" value="1200" step="100" min="0" max="5000" />
+                    <input type="number" id="drink-ml" class="vol-spinner" value="" placeholder="0" step="100" min="0" max="5000" />
                     <span class="unit-text">mL/日</span>
                   </div>
                 </div>
@@ -2922,7 +3051,7 @@ html_code = r"""
               <div class="num-row" style="justify-content:space-between;">
                 <span id="urine-input-label" class="field-label">予測1日尿量:</span>
                 <div class="num-row">
-                  <input type="number" id="urine-ml" class="vol-spinner is-predicted" value="2030" step="100" disabled />
+                  <input type="number" id="urine-ml" class="vol-spinner is-predicted" value="" placeholder="必須" step="100" disabled />
                   <span class="unit-text">mL/日</span>
                 </div>
               </div>
@@ -3059,11 +3188,10 @@ html_code = r"""
     const state = {
       days: 1,
       deltaVMode: "weight",
-      measuredUrineDailyMl: 2030,
-      isTodayWeightManuallyEdited: false,
+      measuredUrineDailyMl: null,
+      isTodayWeightManuallyEdited: true,
       ivSlots: [
-        { fluidId: "soldem_3a", dailyMl: 500 },
-        { fluidId: "veen_d", dailyMl: 500 }
+        { fluidId: "soldem_3a", dailyMl: 0, isBlank: true }
       ],
       lastEval: null
     };
@@ -3093,6 +3221,15 @@ html_code = r"""
       }
       el.scrollIntoView({ behavior: "smooth", block: "start" });
       syncToggleAllLabel();
+    }
+
+    function focusInputEl(id) {
+      const el = document.getElementById(id);
+      if (!el) return;
+      el.scrollIntoView({ behavior: "smooth", block: "center" });
+      setTimeout(() => {
+        if (!el.disabled) el.focus();
+      }, 220);
     }
 
     function toggleAllSteps() {
@@ -3185,9 +3322,19 @@ html_code = r"""
     }
 
     function syncUrineInputsFromUser(val, switchToIo) {
-      const parsed = Math.max(100, Math.round(parseFloat(val) || 100));
-      state.measuredUrineDailyMl = parsed;
+      const strVal = String(val === null || val === undefined ? "" : val).trim();
       if (switchToIo) state.deltaVMode = "io";
+      if (strVal === "" || isNaN(parseFloat(strVal))) {
+        state.measuredUrineDailyMl = null;
+        const topEl = document.getElementById("urine-ml-top");
+        const botEl = document.getElementById("urine-ml");
+        if (topEl && document.activeElement !== topEl) topEl.value = "";
+        if (botEl && document.activeElement !== botEl) botEl.value = "";
+        recalculate();
+        return;
+      }
+      const parsed = Math.max(100, Math.round(parseFloat(strVal)));
+      state.measuredUrineDailyMl = parsed;
       const topEl = document.getElementById("urine-ml-top");
       const botEl = document.getElementById("urine-ml");
       if (topEl && document.activeElement !== topEl) topEl.value = String(parsed);
@@ -3204,7 +3351,7 @@ html_code = r"""
     }
 
     function addIvSlot() {
-      state.ivSlots.push({ fluidId: "physio140", dailyMl: 0 });
+      state.ivSlots.push({ fluidId: "physio140", dailyMl: 0, isBlank: true });
       recalculate();
     }
 
@@ -3220,11 +3367,72 @@ html_code = r"""
     }
 
     function onIvVolChange(idx, val) {
-      state.ivSlots[idx].dailyMl = Math.max(0, Math.round(parseFloat(val) || 0));
+      const strVal = String(val === null || val === undefined ? "" : val).trim();
+      if (strVal === "") {
+        state.ivSlots[idx].dailyMl = 0;
+        state.ivSlots[idx].isBlank = true;
+      } else {
+        state.ivSlots[idx].dailyMl = Math.max(0, Math.round(parseFloat(strVal) || 0));
+        state.ivSlots[idx].isBlank = false;
+      }
       recalculate();
     }
 
+    function resetCaseInputs(shouldFocus) {
+      ["ok_k", "csw", "siadh", "ods", "hyper"].forEach((k) => {
+        const btn = document.getElementById("preset-" + k);
+        if (btn) btn.className = "btn-preset";
+      });
+      const resetBtn = document.getElementById("preset-reset");
+      if (resetBtn) resetBtn.className = "btn-preset btn-preset-reset active";
+
+      state.days = 1;
+      state.deltaVMode = "weight";
+      [1, 2, 3].forEach((n) => {
+        const btn = document.getElementById("period-btn-" + n);
+        if (btn) btn.className = "btn-period" + (n === 1 ? " active" : "");
+      });
+      document.getElementById("days-header-label").textContent = "1日間・24時間";
+
+      state.measuredUrineDailyMl = null;
+      state.isTodayWeightManuallyEdited = true;
+      state.ivSlots = [{ fluidId: "soldem_3a", dailyMl: 0, isBlank: true }];
+
+      [
+        "na-base", "na-today", "k-base", "k-today",
+        "cr-base", "cr-today", "bun-today", "ua-today",
+        "input-height", "input-age", "input-weight-base", "input-weight-today",
+        "input-insensible", "input-stool",
+        "diet-pct", "drink-ml", "urine-ml-top", "urine-ml"
+      ].forEach((id) => {
+        const el = document.getElementById(id);
+        if (el) el.value = "";
+      });
+
+      const bodyTypeEl = document.getElementById("input-body-type");
+      if (bodyTypeEl) bodyTypeEl.value = "";
+
+      const dietEl = document.getElementById("diet-preset");
+      if (dietEl) dietEl.value = "npo";
+
+      ["thiazide", "loop", "mra", "vaptan"].forEach((dKey) => {
+        const cb = document.getElementById("diuretic-" + dKey);
+        if (cb) cb.checked = false;
+      });
+
+      const ivContainer = document.getElementById("iv-slots-container");
+      if (ivContainer) ivContainer.innerHTML = "";
+
+      recalculate();
+      if (shouldFocus) {
+        const firstMissing = document.getElementById("na-base");
+        if (firstMissing) firstMissing.focus();
+      }
+    }
+
     function applyCasePreset(key) {
+      const resetBtn = document.getElementById("preset-reset");
+      if (resetBtn) resetBtn.className = "btn-preset btn-preset-reset";
       ["ok_k", "csw", "siadh", "ods", "hyper"].forEach((k) => {
         const btn = document.getElementById("preset-" + k);
         if (btn) btn.className = "btn-preset" + (k === key ? " active" : "");
@@ -3271,7 +3479,7 @@ html_code = r"""
       const p = presets[key] || presets.ok_k;
       state.days = p.days;
       state.measuredUrineDailyMl = p.urine;
-      state.ivSlots = p.slots.map((s) => ({ fluidId: s.fluidId, dailyMl: s.dailyMl }));
+      state.ivSlots = p.slots.map((s) => ({ fluidId: s.fluidId, dailyMl: s.dailyMl, isBlank: false }));
       state.isTodayWeightManuallyEdited = Math.abs(p.wToday - p.wBase) >= 0.05;
 
       document.getElementById("na-base").value = String(p.naBase);
@@ -3441,7 +3649,8 @@ html_code = r"""
       const inKTotal = inDailyKMeq * days;
 
       // 共通非腎性ロス（不感蒸泄・排便）
-      const insensibleDailyMl = Math.max(0, parseFloat(document.getElementById("input-insensible").value) || 0);
+      const insensibleRaw = document.getElementById("input-insensible").value.trim();
+      const insensibleDailyMl = insensibleRaw === "" ? 550 : Math.max(0, parseFloat(insensibleRaw) || 0);
       const stoolDailyMl = Math.max(0, parseFloat(document.getElementById("input-stool").value) || 0);
       const measuredUrineDailyMl = Math.max(100, state.measuredUrineDailyMl || 1000);
 
@@ -5100,7 +5309,8 @@ html_code = r"""
           const inp = card.querySelector(".vol-spinner");
           if (inp) {
             inp.step = String(f.step || 100);
-            if (document.activeElement !== inp && Number(inp.value) !== slot.dailyMl) inp.value = String(slot.dailyMl);
+            const dispVal = slot.isBlank ? "" : String(slot.dailyMl);
+            if (document.activeElement !== inp && inp.value !== dispVal) inp.value = dispVal;
           }
           const pill = card.querySelector(".total-pill");
           if (pill) pill.textContent = "期間計(" + days + "日): " + periodMl.toLocaleString() + " mL";
@@ -5135,7 +5345,7 @@ html_code = r"""
                 "</div>" +
                 '<div class="slot-vol-group">' +
                   '<span style="font-size:11.5px; font-weight:700; color:#475569;">1日量:</span>' +
-                  '<input type="number" class="vol-spinner" value="' + slot.dailyMl + '" step="' + (f.step || 100) + '" min="0" max="10000" onchange="onIvVolChange(' + idx + ', this.value)" oninput="onIvVolChange(' + idx + ', this.value)" />' +
+                  '<input type="number" class="vol-spinner" value="' + (slot.isBlank ? "" : slot.dailyMl) + '" placeholder="0" step="' + (f.step || 100) + '" min="0" max="10000" onchange="onIvVolChange(' + idx + ', this.value)" oninput="onIvVolChange(' + idx + ', this.value)" />' +
                   '<span class="unit-text">mL/日</span>' +
                   '<span class="total-pill">期間計(' + days + "日): " + periodMl.toLocaleString() + " mL</span>" +
                   (state.ivSlots.length > 1 ? '<button type="button" class="btn-remove" onclick="removeIvSlot(' + idx + ')" title="削除">×</button>' : "") +
@@ -5559,6 +5769,300 @@ html_code = r"""
         "</div>";
     }
 
+
+    // =========================================================================
+    // 8-b. 必須入力チェック・未入力フィールド発光強調 ＆ 結果待機画面
+    // =========================================================================
+    function validateRequiredInputs() {
+      const readNum = (id) => {
+        const el = document.getElementById(id);
+        if (!el) return null;
+        const raw = el.value.trim();
+        if (raw === "") return null;
+        const v = parseFloat(raw);
+        return isNaN(v) ? null : v;
+      };
+
+      const isWeight = state.deltaVMode === "weight";
+      const readStr = (id) => {
+        const el = document.getElementById(id);
+        return el ? el.value.trim() : "";
+      };
+
+      const specs = [
+        { id: "na-base",           block: "block-na",    label: "💧 基準日 血清Na",   isStr: false, ok: (v) => v !== null && v >= 80 && v <= 200 },
+        { id: "na-today",          block: "block-na",    label: "💧 本日 血清Na",     isStr: false, ok: (v) => v !== null && v >= 80 && v <= 200 },
+        { id: "k-base",            block: "block-k",     label: "⚡ 基準日 血清K",    isStr: false, ok: (v) => v !== null && v >= 1.0 && v <= 9.5 },
+        { id: "k-today",           block: "block-k",     label: "⚡ 本日 血清K",      isStr: false, ok: (v) => v !== null && v >= 1.0 && v <= 9.5 },
+        { id: "cr-base",           block: "block-renal", label: "🧬 基準日 Cr",       isStr: false, ok: (v) => v !== null && v > 0 },
+        { id: "cr-today",          block: "block-renal", label: "🧬 本日 Cr",         isStr: false, ok: (v) => v !== null && v > 0 },
+        { id: "bun-today",         block: "block-renal", label: "🧬 本日 BUN",        isStr: false, ok: (v) => v !== null && v > 0 },
+        { id: "input-body-type",   block: "block-calib", label: "👤 体格・性別",      isStr: true,  ok: (v) => v !== "" },
+        { id: "input-weight-base", block: "block-calib", label: "⚖️ 基準日の体重",    isStr: false, ok: (v) => v !== null && v > 0 }
+      ];
+
+      if (isWeight) {
+        specs.push({ id: "input-weight-today", block: "block-calib", label: "⚖️ 本日の実測体重", isStr: false, ok: (v) => v !== null && v > 0 });
+      } else {
+        specs.push({ id: "urine-ml-top", block: "block-calib", syncId: "urine-ml", syncBlock: "block-urine", label: "🚽 1日平均尿量（実測）", isStr: false, ok: (v) => v !== null && v > 0 });
+      }
+
+      [
+        "na-base", "na-today", "k-base", "k-today",
+        "cr-base", "cr-today", "bun-today",
+        "input-body-type", "input-weight-base", "input-weight-today", "urine-ml-top", "urine-ml"
+      ].forEach((id) => {
+        const el = document.getElementById(id);
+        if (el) el.classList.remove("req-missing-input");
+      });
+      ["block-na", "block-k", "block-renal", "block-calib", "block-urine"].forEach((bid) => {
+        const b = document.getElementById(bid);
+        if (b) b.classList.remove("has-missing-req");
+      });
+
+      const missing = [];
+      const missingByBlock = {};
+      specs.forEach((sp) => {
+        const v = sp.isStr ? readStr(sp.id) : readNum(sp.id);
+        if (!sp.ok(v)) {
+          missing.push(sp);
+          const el = document.getElementById(sp.id);
+          if (el) el.classList.add("req-missing-input");
+          if (sp.syncId) {
+            const sel = document.getElementById(sp.syncId);
+            if (sel && !sel.disabled) sel.classList.add("req-missing-input");
+          }
+          missingByBlock[sp.block] = (missingByBlock[sp.block] || 0) + 1;
+          const blk = document.getElementById(sp.block);
+          if (blk) blk.classList.add("has-missing-req");
+          if (sp.syncBlock) {
+            missingByBlock[sp.syncBlock] = (missingByBlock[sp.syncBlock] || 0) + 1;
+            const sblk = document.getElementById(sp.syncBlock);
+            if (sblk) sblk.classList.add("has-missing-req");
+          }
+        }
+      });
+
+      return { missing, missingByBlock };
+    }
+
+    function renderIncompleteState(validation) {
+      const { missing, missingByBlock } = validation;
+      const days = state.days;
+      const isWeight = state.deltaVMode === "weight";
+      state.lastEval = null;
+
+      updateDeltaVModeVisuals();
+      renderIvSlots(days);
+
+      const getVal = (id) => {
+        const el = document.getElementById(id);
+        if (!el || el.value.trim() === "") return null;
+        const n = parseFloat(el.value);
+        return isNaN(n) ? null : n;
+      };
+      const naB = getVal("na-base"), naT = getVal("na-today");
+      const kB = getVal("k-base"), kT = getVal("k-today");
+      const crT = getVal("cr-today"), bunT = getVal("bun-today"), uaT = getVal("ua-today");
+      const wB = getVal("input-weight-base"), wT = getVal("input-weight-today");
+
+      document.getElementById("delta-na-meta").textContent = (naB !== null && naT !== null)
+        ? "変化: " + fmtSign(naT - naB, 0) + " (" + fmtSign((naT - naB) / days, 1) + "/日)"
+        : "変化: —（必須未入力）";
+      document.getElementById("na-zone-meta").textContent = (naB !== null && naT !== null)
+        ? ({ hypo: "低Na", normal: "正常", hyper: "高Na" }[getNaZone(naB)] + " → " + { hypo: "低Na", normal: "正常", hyper: "高Na" }[getNaZone(naT)])
+        : "未入力";
+
+      document.getElementById("delta-k-meta").textContent = (kB !== null && kT !== null)
+        ? "変化: " + fmtSign(kT - kB, 1) + " (" + fmtSign((kT - kB) / days, 2) + "/日)"
+        : "変化: —（必須未入力）";
+      document.getElementById("k-zone-meta").textContent = (kB !== null && kT !== null)
+        ? ({ hypo: "低K", normal: "正常", hyper: "高K" }[getKZone(kB)] + " → " + { hypo: "低K", normal: "正常", hyper: "高K" }[getKZone(kT)])
+        : "未入力";
+
+      document.getElementById("egfr-meta").textContent = "本日eGFR: —";
+      document.getElementById("buncr-meta").textContent = (bunT !== null && crT !== null && crT > 0)
+        ? "BUN/Cr比: " + (bunT / crT).toFixed(1)
+        : "BUN/Cr比: —";
+      document.getElementById("ua-meta").textContent = "UA: " + (uaT !== null ? uaT.toFixed(1) : "未入力");
+
+      document.getElementById("tbw-badge").textContent = wB !== null ? "基準TBW: 計算待機" : "基準TBW: —（体重未入力）";
+      document.getElementById("edelman-mini-hint").textContent = "K40≒—";
+      document.getElementById("weight-diff-pill").textContent = (wB !== null && wT !== null) ? fmtSign(wT - wB, 1) + " kg" : "— kg";
+
+      const dvBadge = document.getElementById("delta-v-mode-badge");
+      dvBadge.className = "pill-info warn";
+      dvBadge.textContent = isWeight ? "採用ΔV: 実測体重（入力待ち）" : "採用ΔV: In/Out収支（入力待ち）";
+
+      const wPrev = document.getElementById("dv-weight-preview");
+      if (wPrev) {
+        wPrev.innerHTML = "<span>実測体重差 ΔV: <strong>" + ((wB !== null && wT !== null) ? fmtSign(Math.round((wT - wB) * 1000), 0) + " mL" : "—") + "</strong></span><span>→ 予測1日尿量: <strong>入力待ち</strong></span>";
+      }
+      const ioPrev = document.getElementById("dv-io-preview");
+      if (ioPrev) {
+        ioPrev.innerHTML = "<span>In/Out収支 ΔV: <strong>—</strong></span><span>→ 予測本日体重: <strong>入力待ち</strong></span>";
+      }
+      const topHrPill = document.getElementById("urine-top-hr-pill");
+      if (topHrPill) {
+        topHrPill.textContent = state.measuredUrineDailyMl ? (state.measuredUrineDailyMl / 24).toFixed(1) + " mL/hr" : "— mL/hr";
+      }
+
+      const uTitle = document.getElementById("urine-block-title");
+      const uSub = document.getElementById("urine-block-sub");
+      const uDesc = document.getElementById("urine-block-desc");
+      const uLbl = document.getElementById("urine-input-label");
+      const uInput = document.getElementById("urine-ml");
+      const uAlert = document.getElementById("urine-mismatch-alert");
+      const uNote = document.getElementById("urine-mode-note");
+      const uBtn = document.getElementById("btn-urine-switch-mode");
+
+      if (uAlert) uAlert.classList.remove("show");
+      if (isWeight) {
+        if (uTitle) uTitle.textContent = "🚽 予測1日尿量（実測体重と総Inから逆算）";
+        if (uSub) uSub.textContent = "予測式 ＝ 1日総In − 不感蒸泄 − 排便ロス − (体重差÷日数)";
+        if (uDesc) uDesc.textContent = "実測体重モード中は自動逆算（入力ロック）";
+        if (uLbl) uLbl.textContent = "予測1日尿量:";
+        if (uInput) {
+          uInput.disabled = true;
+          uInput.readOnly = true;
+          uInput.value = "";
+          uInput.placeholder = "自動計算";
+          uInput.classList.add("is-predicted");
+          uInput.classList.remove("is-predicted-err", "req-missing-input");
+        }
+        if (uNote) {
+          uNote.className = "mode-role-note";
+          uNote.textContent = "必須項目の入力後に予測尿量を自動逆算します";
+        }
+        if (uBtn) {
+          uBtn.style.display = "inline-block";
+          uBtn.textContent = "実測尿量を入力";
+          uBtn.onclick = function () { setDeltaVMode("io"); };
+        }
+      } else {
+        if (uTitle) uTitle.textContent = "🚽 1日平均尿量（実測・上段カードと連動）";
+        if (uSub) uSub.textContent = "蓄尿・バルーン・計量からの平均（上段と自動同期）";
+        if (uDesc) uDesc.textContent = "100 mL刻みまたは自由入力（必須）";
+        if (uLbl) uLbl.textContent = "1日平均尿量:";
+        if (uInput) {
+          uInput.disabled = false;
+          uInput.readOnly = false;
+          uInput.placeholder = "必須";
+          if (document.activeElement !== uInput) uInput.value = state.measuredUrineDailyMl ? String(state.measuredUrineDailyMl) : "";
+          uInput.classList.remove("is-predicted", "is-predicted-err");
+          if (!state.measuredUrineDailyMl) uInput.classList.add("req-missing-input");
+        }
+        if (uNote) {
+          uNote.className = "mode-role-note active-link";
+          uNote.textContent = "In/Out収支モード中：実測尿量を入力してください";
+        }
+        if (uBtn) {
+          uBtn.style.display = "inline-block";
+          uBtn.textContent = "実測体重モードへ";
+          uBtn.onclick = function () { setDeltaVMode("weight"); };
+        }
+      }
+
+      const dietKey = document.getElementById("diet-preset").value;
+      const diet = DIET_PRESETS[dietKey] || DIET_PRESETS.npo;
+      const dietPct = Math.max(0, parseFloat(document.getElementById("diet-pct").value) || 0) / 100;
+      const drinkMl = Math.max(0, parseFloat(document.getElementById("drink-ml").value) || 0);
+      document.getElementById("diet-summary-hint").textContent =
+        "1日平均: 水 " + Math.round(diet.water * dietPct) + " mL / Na " + Math.round(diet.na * dietPct) + " / K " + Math.round(diet.k * dietPct) + " mEq";
+      document.getElementById("drink-summary-hint").textContent =
+        "期間合計（" + days + "日）: " + Math.round(drinkMl * days).toLocaleString() + " mL";
+      document.getElementById("urine-summary-hint").textContent = "必須項目の入力待ちです";
+      document.getElementById("period-io-summary-pill").textContent = "必須入力待ち（残り " + missing.length + " 項目）";
+
+      const blockChipMap = [
+        ["block-na", "chip-na", "入力済み"],
+        ["block-k", "chip-k", "入力済み"],
+        ["block-renal", "chip-renal", "入力済み"],
+        ["block-calib", "chip-calib", "入力済み"],
+        ["block-iv", "chip-iv", "任意（0可）"],
+        ["block-diet", "chip-diet", "任意（0可）"],
+        ["block-urine", "chip-urine", isWeight ? "自動逆算待ち" : "入力済み"]
+      ];
+      blockChipMap.forEach(([bid, cid, okText]) => {
+        const cnt = missingByBlock[bid] || 0;
+        if (cnt > 0) {
+          setBlockHighlight(bid, cid, "danger", "必須未入力 (" + cnt + "項目)");
+        } else {
+          const box = document.getElementById(bid);
+          const chip = document.getElementById(cid);
+          if (box) box.classList.remove("hl-ok", "hl-warn", "hl-orange", "hl-danger", "has-missing-req");
+          if (chip) {
+            chip.className = "status-chip chip-neutral";
+            chip.textContent = "⚪ " + okText;
+          }
+        }
+      });
+
+      const diu = getDiuretics();
+      const diuBox = document.getElementById("block-diuretic");
+      const diuChip = document.getElementById("chip-diuretic");
+      if (diuBox && diuChip) {
+        diuBox.classList.remove("hl-ok", "hl-warn", "hl-orange", "hl-danger");
+        if (diu.any) {
+          diuBox.classList.add("hl-warn");
+          diuChip.className = "status-chip chip-warn";
+          diuChip.textContent = "💊 併用: " + diu.labels.join("＋");
+        } else {
+          diuChip.className = "status-chip chip-neutral";
+          diuChip.textContent = "なし";
+        }
+      }
+
+      const navContainer = document.getElementById("quick-nav-chips");
+      navContainer.innerHTML =
+        '<span class="quick-nav-title">⚠️ 必須未入力 (' + missing.length + '件):</span>' +
+        missing.map((m) => '<button type="button" class="qnav-chip sev-danger" onclick="focusInputEl(\'' + m.id + '\')">' + m.label + "</button>").join("");
+
+      const waitMsg = '<div class="missing-placeholder-box">⚠️ 必須入力項目が <strong>' + missing.length + ' 件</strong> 未入力のため、計算・評価を待機しています（赤く光っている入力欄をご入力ください）。</div>';
+      document.getElementById("step1-triage-grid").innerHTML = waitMsg;
+      document.getElementById("step2-issues-stack").innerHTML = waitMsg;
+      document.getElementById("decomp-panel").innerHTML = waitMsg;
+      document.getElementById("tubular-grid-4").innerHTML = "";
+      document.getElementById("est-ucr-label").textContent = "※ 必須項目の入力後に自動算出されます";
+
+      const s1Badges = document.getElementById("step1-summary-badges");
+      if (s1Badges) s1Badges.innerHTML = '<span class="status-chip chip-danger">🔴 必須未入力 (' + missing.length + '件)</span>';
+
+      const issueBadge = document.getElementById("issue-count-badge");
+      if (issueBadge) {
+        issueBadge.textContent = "待機中";
+        issueBadge.className = "pill-info neutral";
+      }
+      const s2Badges = document.getElementById("step2-summary-badges");
+      if (s2Badges) s2Badges.innerHTML = '<span class="status-chip chip-danger">🔴 入力待ち</span>';
+      const s2Details = document.getElementById("step2-section");
+      if (s2Details) s2Details.classList.remove("alert-danger", "alert-orange", "alert-warn");
+      const s2Cta = document.getElementById("step2-cta-wrap");
+      if (s2Cta) s2Cta.innerHTML = "";
+      const dBadges = document.getElementById("detail-summary-badges");
+      if (dBadges) dBadges.innerHTML = '<span class="status-chip chip-neutral">必須入力待ち</span>';
+      syncToggleAllLabel();
+
+      document.getElementById("kpi-grid-3col").innerHTML =
+        '<div class="kpi-card" style="opacity:0.78;"><div><div class="kpi-header"><span>推定 尿中電解質</span><span>入力待ち</span></div><div class="kpi-main-row"><span class="kpi-val rose">Na —</span><span class="kpi-unit">/</span><span class="kpi-val sky">K —</span><span class="kpi-unit">mEq/L</span></div></div><div class="kpi-footer"><div class="kpi-line"><span>必須未入力</span><strong style="color:#fda4af;">残り ' + missing.length + ' 項目</strong></div></div></div>' +
+        '<div class="kpi-card" style="opacity:0.78;"><div><div class="kpi-header"><span>変化スピード ＆ 累積水分収支</span><span>入力待ち</span></div><div class="kpi-main-row"><span class="kpi-val emerald">—</span><span class="kpi-unit">mL</span></div></div><div class="kpi-footer"><div class="kpi-line"><span>算出モード</span><strong>' + (isWeight ? "実測体重モード" : "In/Out収支モード") + '</strong></div></div></div>' +
+        '<div class="kpi-card" style="opacity:0.78;"><div><div class="kpi-header"><span>予想尿比重 (Predicted SG)</span><span>入力待ち</span></div><div class="kpi-main-row"><span class="kpi-val amber">—</span></div></div><div class="kpi-footer"><div class="kpi-line"><span>ステータス</span><strong>全必須項目の入力後に算出</strong></div></div></div>';
+
+      const jumpButtonsHtml = missing
+        .map((m) => '<button type="button" class="btn-missing-jump" onclick="focusInputEl(\'' + m.id + '\')"><span>' + m.label + '</span><span style="font-size:10px; opacity:0.8;">→ 入力</span></button>')
+        .join("");
+
+      document.getElementById("step3-ai-shell").innerHTML =
+        '<div class="ai-banner"><div class="ai-banner-title">🤖 【STEP 3】臨床推論レポート ＆ Next 24h アクションガイド</div><span class="ai-mode-pill" style="background-color:rgba(220,38,38,0.55); border-color:#fca5a5;">⚠️ 必須項目未入力（残り ' + missing.length + ' 件）</span></div>' +
+        '<div class="ai-stack">' +
+          '<div class="missing-result-banner">' +
+            '<div class="missing-result-title"><span>⚠️ 必須入力項目が未入力のため、解析結果を表示できません（残り ' + missing.length + ' 項目）</span></div>' +
+            '<div class="missing-result-desc">誤った仮定値による誤判定を防ぐため、以下の<strong>必須項目</strong>をすべて入力すると自動的に尿中電解質の逆算・3段階トリアージ評価が実行されます。<br />下の項目ボタンをクリックすると該当の入力欄へ移動します（入力欄は赤く光って強調表示されています）。<br /><span style="font-size:11px; color:#9a3412;">※ 補液・食事・飲水・排便・UA・身長・年齢は任意（未入力時：不感蒸泄は標準 550 mL/日、その他は 0 として計算）です。</span></div>' +
+            '<div class="missing-jump-grid">' + jumpButtonsHtml + "</div>" +
+          "</div>" +
+        "</div>";
+    }
+
     // =========================================================================
     // 9. 全体再計算 ＆ カルテ記載コピー
     // =========================================================================
@@ -5637,6 +6141,11 @@ html_code = r"""
     }
 
     function recalculate() {
+      const validation = validateRequiredInputs();
+      if (validation.missing.length > 0) {
+        renderIncompleteState(validation);
+        return;
+      }
       const r = computeDynamics();
       const naS1 = evaluateNaStep1(r);
       const kS1 = evaluateKStep1(r);
@@ -5775,7 +6284,19 @@ html_code = r"""
     }
 
     function copyClinicalReport() {
-      if (!state.lastEval) return;
+      if (!state.lastEval) {
+        const toast = document.getElementById("toast-banner");
+        if (toast) {
+          const v = validateRequiredInputs();
+          toast.textContent = "⚠️ 必須入力項目（残り " + v.missing.length + " 件）が未入力のためコピーできません";
+          toast.classList.add("show");
+          setTimeout(() => {
+            toast.classList.remove("show");
+            toast.textContent = "カルテ記載＆補液プランナー引き継ぎ用テキストをコピーしました";
+          }, 2600);
+        }
+        return;
+      }
       const { r, naS1, kS1, step2, step3 } = state.lastEval;
       const diu = r.diuretics || { any: false, labels: [] };
       const ivList = state.ivSlots.filter((s) => s.dailyMl > 0).map((s) => getFluid(s.fluidId).short + " " + s.dailyMl + " mL/日");
@@ -5841,6 +6362,7 @@ html_code = r"""
       try {
         document.execCommand("copy");
         const toast = document.getElementById("toast-banner");
+        toast.textContent = "カルテ記載＆補液プランナー引き継ぎ用テキストをコピーしました";
         toast.classList.add("show");
         setTimeout(() => toast.classList.remove("show"), 2600);
       } finally {
@@ -5909,7 +6431,7 @@ html_code = r"""
         if (el) el.addEventListener("toggle", syncToggleAllLabel);
       });
 
-      applyCasePreset("ok_k");
+      resetCaseInputs(false);
     });
   </script>
 </body>
