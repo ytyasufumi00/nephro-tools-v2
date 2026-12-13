@@ -39,13 +39,23 @@ class DrugSimulation:
             clearance = Qb * (exp_z - 1) / (exp_z - ratio)
         return clearance * sc
 
-def run_scenario(sim, time_steps, A1_init, A2_init, hd_config=None):
+def run_scenario(sim, time_steps, dose, abs_half_min, hd_config=None):
+    """服用時点 (t=0) から計算する。
+    消化管 → V1 への一次吸収を含む（abs_half_min <= 0 なら全量を服用直後に V1 へ）。
+    戻り値: 血中濃度, 組織濃度, 消化管の未吸収量
+    """
     conc_v1 = np.zeros(len(time_steps))
     conc_v2 = np.zeros(len(time_steps))
-    
-    A1 = A1_init
-    A2 = A2_init
-    
+    gut = np.zeros(len(time_steps))
+
+    if abs_half_min > 0:
+        f_abs = 1 - np.exp(-np.log(2) / abs_half_min)  # 1分あたりの吸収割合
+        G, A1 = dose, 0.0
+    else:
+        f_abs = 1.0
+        G, A1 = 0.0, dose
+    A2 = 0.0
+
     # HD設定
     hd_cl_val = hd_config['cl_val'] if hd_config else 0.0
     hd_start = hd_config['start'] if hd_config else -1
@@ -54,7 +64,8 @@ def run_scenario(sim, time_steps, A1_init, A2_init, hd_config=None):
     for i, t in enumerate(time_steps):
         conc_v1[i] = A1 / sim.V1
         conc_v2[i] = A2 / sim.V2
-        
+        gut[i] = G
+
         current_cl = 0.0
         if hd_config and (t >= hd_start) and (t < hd_end):
             current_cl = hd_cl_val
@@ -66,14 +77,16 @@ def run_scenario(sim, time_steps, A1_init, A2_init, hd_config=None):
         
         elim = sim.k_el * A1
         rem_hd = (A1 / sim.V1) * current_cl
-        
-        A1 = A1 + trans_net - elim - rem_hd
+        absorbed = G * f_abs
+
+        G = G - absorbed
+        A1 = A1 + absorbed + trans_net - elim - rem_hd
         A2 = A2 - trans_net
-        
+
         if A1 < 0: A1 = 0
         if A2 < 0: A2 = 0
-        
-    return conc_v1, conc_v2
+
+    return conc_v1, conc_v2, gut
 
 # ==========================================
 # 2. UI & 詳細解説 (Detailed Explanation)
@@ -282,6 +295,52 @@ with st.sidebar.expander("薬剤パラメータ詳細設定", expanded=True):
         
     q_inter = st.slider("組織間移行クリアランス Q (L/min)", 0.01, 2.0, p['Q'], 0.01, help="小さいほどリバウンド大")
 
+# --- 吸収速度（任意） ---
+# 吸収半減期 (時間) の既定値 [標準, 遅い]。「速い」は標準の 1/2。
+# 2-コンパートメントモデル上の推定ピーク時間（透析なし）が概ね以下になるよう設定:
+#   カフェイン 1h / 4h, アシクロビル 1.5h / 3h, カルバマゼピン 6h / 12h, バルプロ酸 2h / 8h,
+#   メタノール 0.75h / 2h, リチウム 1.5h / 6h, ジゴキシン 1.5h / 3h, カスタム 1.5h / 6h
+#   （エチゾラムは V2 が大きくピークが早く出るため教育用の概算値）
+ABS_HALF = {
+    'カフェイン': (0.5, 1.2), 'アシクロビル': (1.3, 2.2), 'カルバマゼピン': (3.0, 5.5), 'バルプロ酸': (0.7, 2.5),
+    'メタノール': (0.1, 0.3), 'リチウム': (0.7, 3.0), 'エチゾラム (対象外、教育用)': (0.7, 2.0),
+    'ジゴキシン (対象外、教育用)': (1.4, 2.8), 'カスタム (自由設定)': (0.9, 2.5),
+}
+ABS_TIPS = """
+**「遅い」を選ぶケース**
+- 徐放製剤（徐放リチウム、テオフィリン徐放錠、バルプロ酸徐放錠 など）
+- 大量服薬で錠剤が胃内で塊になっている（胃石・ベゾアール）
+- 胃排出を遅らせる薬の併用（抗コリン薬、オピオイド、三環系抗うつ薬 など）
+- 服用から時間が経っても血中濃度が上昇し続けている
+
+**「速い」を選ぶケース**
+- 液剤・空腹時の服用
+
+実測値がある場合は、曲線が実測に合うよう吸収半減期を調整してください。
+"""
+abs_std, abs_slow = ABS_HALF[drug_choice]
+abs_presets = {
+    "標準": abs_std,
+    "速い（液剤・空腹時）": round(abs_std / 2, 2),
+    "遅い（徐放製剤・大量服薬）": abs_slow,
+    "手入力": None,
+}
+with st.sidebar.expander("吸収速度（任意）", expanded=False):
+    col_ap, col_tip = st.columns([5, 1], vertical_alignment="bottom")
+    with col_ap:
+        abs_preset = st.selectbox("吸収の速さ", list(abs_presets.keys()), key=f"abs_preset_{drug_choice}")
+    with col_tip:
+        with st.popover("❗"):
+            st.markdown(ABS_TIPS)
+    if abs_presets[abs_preset] is None:
+        abs_half_h = st.number_input("吸収半減期 (時間)", min_value=0.0, value=float(abs_std), step=0.1,
+                                     key=f"abs_half_{drug_choice}",
+                                     help="0 にすると服用直後に全量が血中に入る（吸収を考慮しない）")
+    else:
+        abs_half_h = abs_presets[abs_preset]
+        st.caption(f"吸収半減期: {abs_half_h} 時間（「手入力」で変更可）")
+    abs_info = st.empty()
+
 current_params = {
     'V1_per_kg': v1_pk, 'V2_per_kg': v2_pk, 
     'Q_inter_L_min': q_inter, 'T_half_hours': t_half, 
@@ -301,26 +360,27 @@ simulation_dose = overdose_amount
 if drug_choice == 'リチウム':
     simulation_dose = overdose_amount * (2 / 73.89)
 
-# 自動計算
-a1_pre = simulation_dose
-a2_pre = 0.0
-
-for _ in range(hd_start):
-    trans = (sim.k21 * a2_pre) - (sim.k12 * a1_pre)
-    elim = sim.k_el * a1_pre
-    a1_pre = a1_pre + trans - elim
-    a2_pre = a2_pre - trans
-    if a1_pre < 0: a1_pre = 0
-    if a2_pre < 0: a2_pre = 0
-
-A1_init = a1_pre
-A2_init = a2_pre
-
+# 自動計算（服用時点 t=0 から。透析は t=hd_start に開始）
 cl_hd_val_L = sim.calculate_hd_clearance(qb, qd, koa) / 1000.0
+abs_half_min = abs_half_h * 60
 
 hd_config = {'start': hd_start, 'duration': hd_duration, 'cl_val': cl_hd_val_L}
-c1_hd, c2_hd = run_scenario(sim, time_steps, A1_init, A2_init, hd_config)
-c1_none, c2_none = run_scenario(sim, time_steps, A1_init, A2_init, None)
+c1_hd, c2_hd, _ = run_scenario(sim, time_steps, simulation_dose, abs_half_min, hd_config)
+c1_none, c2_none, gut = run_scenario(sim, time_steps, simulation_dose, abs_half_min, None)
+
+# 吸収の情報（推定ピーク時間・未吸収量）
+def unabsorbed_pct(i):
+    if simulation_dose <= 0 or i >= len(time_steps):
+        return 0.0
+    return gut[i] / simulation_dose * 100
+
+peak_h = int(np.argmax(c1_none)) / 60
+unabs_start = unabsorbed_pct(hd_start)
+unabs_end = unabsorbed_pct(hd_start + hd_duration)
+if abs_half_h > 0:
+    abs_info.caption(f"推定ピーク（透析なし）: 服用 {peak_h:.1f} 時間後  \n透析開始時点の未吸収量: {unabs_start:.0f} %")
+else:
+    abs_info.caption("服用直後に全量が血中に入る想定です。")
 
 # --- グラフ描画 (Altair) ---
 st.subheader(f"Simulation Result: {drug_choice} (24h)")
@@ -401,6 +461,10 @@ with col2:
             st.warning(f"Rebound (+1h): +{reb_diff:.1f} {unit}")
         else:
             st.info("No significant rebound")
+
+    if unabs_end >= 10:
+        st.warning(f"透析終了時点で消化管に未吸収の薬が約 {unabs_end:.0f} % 残っています。"
+                   "透析後も吸収が続き、血中濃度が再上昇する可能性があります。")
 
 # --- 詳細解説 ---
 draw_detailed_explanation()

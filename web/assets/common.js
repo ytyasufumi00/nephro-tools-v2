@@ -125,6 +125,22 @@
     NT.initTabs();
   });
 
+  /* ---------- 「!」ヒント（PC: ホバー / スマホ: タップで開閉） ---------- */
+  document.addEventListener("click", (e) => {
+    const btn = e.target.closest(".tip-btn");
+    if (!btn && e.target.closest(".tip-pop")) return; // ポップ内のクリックは閉じない
+    const target = btn ? btn.parentElement : null;
+    document.querySelectorAll(".tip").forEach((t) => {
+      const open = t === target ? !t.classList.contains("open") : false;
+      t.classList.toggle("open", open);
+      const b = t.querySelector(".tip-btn");
+      if (b) b.setAttribute("aria-expanded", open ? "true" : "false");
+    });
+  });
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") document.querySelectorAll(".tip.open").forEach((t) => t.classList.remove("open"));
+  });
+
   /* =========================================================
      軽量SVGチャート
      NT.chart(el, {

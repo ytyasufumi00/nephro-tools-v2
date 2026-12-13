@@ -95,6 +95,27 @@ table.tbl tr.hl td { background: #d1e7dd; font-weight: 700; }
 .fld { margin: 0 0 12px; }
 .fld > label, .fld > .lbl { display: block; font-size: .85rem; font-weight: 600; color: var(--text-sub); margin-bottom: 3px; }
 .fld .help { display: block; font-size: .75rem; color: var(--muted); margin-top: 2px; }
+
+/* 「!」ヒント：.fld（position:relative）内に置く */
+.fld.has-tip { position: relative; }
+.lbl-row { display: flex; align-items: center; gap: 6px; margin-bottom: 3px; }
+.lbl-row > label { font-size: .85rem; font-weight: 600; color: var(--text-sub); }
+.sum-note { font-weight: 400; font-size: .8rem; color: var(--muted); margin-left: 6px; }
+.tip { display: inline-block; }
+.tip-btn {
+  width: 20px; height: 20px; border-radius: 50%; border: 0; padding: 0; cursor: pointer;
+  background: #f59e0b; color: #fff; font: 800 13px/20px system-ui, sans-serif; text-align: center;
+}
+.tip-btn:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+.tip-pop {
+  display: none; position: absolute; left: 0; right: 0; top: 24px; z-index: 30;
+  background: #fffdf5; border: 1px solid var(--warn-bd); border-radius: 8px;
+  box-shadow: 0 6px 20px rgba(15,23,42,.16); padding: 10px 12px; font-size: .82rem; line-height: 1.55; color: var(--text);
+}
+.tip-pop b { color: var(--warn-tx); }
+.tip-pop ul { margin: 2px 0 6px; padding-left: 1.2em; }
+.tip.open .tip-pop { display: block; }
+@media (hover: hover) { .tip:hover .tip-pop { display: block; } }
 input[type=number], input[type=text], input[type=url], select {
   width: 100%; font: inherit; font-size: 16px; padding: 7px 9px;
   border: 1px solid var(--border-strong); border-radius: 8px; background: #fff; color: var(--text);
