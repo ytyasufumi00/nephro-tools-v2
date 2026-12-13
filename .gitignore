@@ -1,3 +1,5 @@
 # GitHub Pages のビルド出力（scripts/build_pages.py が生成。公開は GitHub Actions が行う）
 _site/
 __pycache__/
+# Claude Code の個人用設定
+.claude/settings.local.json
