@@ -309,7 +309,11 @@
       const post = Math.min(endIdx + 60, total - 1);
       const reb = c1hd[post] - c1hd[endIdx];
       h += "<h3>Post-HD Rebound</h3>";
-      h += reb > 1.0 ? alert("warning", "Rebound (+1h): +" + f(reb, 1) + " " + unit) : alert("info", "No significant rebound");
+      // 透析終了時濃度に対する上昇率で判定（単位に依存しないように）
+      const rebPct = c1hd[endIdx] > 0 ? (reb / c1hd[endIdx]) * 100 : 0;
+      h += rebPct >= 10
+        ? alert("warning", "Rebound (+1h): +" + f(reb, 2) + " " + unit + " (+" + f(rebPct, 0) + "%)")
+        : alert("info", "No significant rebound");
     }
     if (unabsEnd >= 10) {
       h += alert("warning", "透析終了時点で消化管に未吸収の薬が約 " + f(unabsEnd, 0) +

@@ -455,10 +455,12 @@ with col2:
     if end_idx < len(time_steps):
         post_1h_idx = min(end_idx + 60, len(time_steps)-1)
         reb_diff = c1_hd[post_1h_idx] - c1_hd[end_idx]
-        
+        # 透析終了時濃度に対する上昇率で判定（単位に依存しないように）
+        reb_pct = reb_diff / c1_hd[end_idx] * 100 if c1_hd[end_idx] > 0 else 0.0
+
         st.write("### Post-HD Rebound")
-        if reb_diff > 1.0: 
-            st.warning(f"Rebound (+1h): +{reb_diff:.1f} {unit}")
+        if reb_pct >= 10:
+            st.warning(f"Rebound (+1h): +{reb_diff:.2f} {unit} (+{reb_pct:.0f}%)")
         else:
             st.info("No significant rebound")
 
