@@ -25,17 +25,23 @@
       <h2>1. 患者・透析条件</h2>
       <div class="fld"><label for="weight">患者体重 (kg)</label><input id="weight" type="number" min="1" step="1" value="60"></div>
       <div class="fld"><label for="qb">血流量 Qb (mL/min)</label><div class="rng"><input id="qb" type="range" min="100" max="400" step="10" value="200"><output></output></div></div>
-      <div class="fld"><label for="qd">透析液流量 Qd (mL/min)</label><div class="rng"><input id="qd" type="range" min="50" max="800" step="50" value="500"><output></output></div></div>
       <div class="fld"><label for="hdHours">透析時間 (時間)</label><div class="rng"><input id="hdHours" type="range" min="1" max="12" step="1" value="4"><output></output></div></div>
       <div class="fld"><label for="hdStartH">服用から透析開始まで (時間)</label><input id="hdStartH" type="number" min="0" step="0.5" value="2.0"></div>
+      <details class="exp">
+        <summary>透析液流量 Qd<span class="sum-note" id="qdSum"></span></summary>
+        <div class="exp-body">
+          <div class="fld"><label for="qd">透析液流量 Qd (mL/min)</label><div class="rng"><input id="qd" type="range" min="50" max="800" step="50" value="500"><output></output></div>
+            <span class="help">通常は変更不要（既定 500 mL/min）</span></div>
+        </div>
+      </details>
 
       <h2>2. 薬剤選択・設定</h2>
       <div class="fld"><label for="drug">対象薬剤</label>
         <select id="drug"></select></div>
-      <details class="exp" open>
-        <summary>薬剤パラメータ詳細設定</summary>
+      <div class="fld"><label for="dose">摂取量 (mg)</label><input id="dose" type="number" min="0" step="100" value="10000"></div>
+      <details class="exp">
+        <summary>薬剤パラメータ詳細設定<span class="sum-note" id="pkSum"></span></summary>
         <div class="exp-body">
-          <div class="fld"><label for="dose">摂取量 (mg)</label><input id="dose" type="number" min="0" step="100" value="10000"></div>
           <p class="caption" id="drugCap"></p>
           <div class="fld"><label for="v1">V1 (L/kg) 中心室</label><div class="rng"><input id="v1" type="range" min="0.05" max="2.0" step="0.01" value="0.2"><output></output></div></div>
           <div class="fld"><label for="v2">V2 (L/kg) 末梢室</label><div class="rng"><input id="v2" type="range" min="0.05" max="10.0" step="0.01" value="0.4"><output></output></div></div>
@@ -254,6 +260,12 @@
     return [c1, c2, gut];
   }
 
+  function setSum(id, text, changed) {
+    const el = NT.$(id);
+    el.textContent = text;
+    el.classList.toggle("changed", !!changed);
+  }
+
   function render() {
     const drug = sel.value, P = PARAMS[drug], unit = P.unit;
     const weight = num("weight"), qb = num("qb"), qd = num("qd");
@@ -277,7 +289,11 @@
     const unabs = (i) => (dose > 0 && i < total ? (gut[i] / dose) * 100 : 0);
     const unabsStart = unabs(hdStart), unabsEnd = unabs(hdStart + hdDur);
     const preset = NT.$("absPreset").value;
-    NT.$("absSum").textContent = absHalfH > 0 ? PRESET_LABEL[preset] + "・吸収半減期 " + f(absHalfH, 2) + " h" : "吸収を考慮しない";
+    setSum("absSum", absHalfH > 0 ? PRESET_LABEL[preset] + "・吸収半減期 " + f(absHalfH, 2) + " h" : "吸収を考慮しない", preset !== "std");
+    // 折りたたみ見出しに現在値・既定値からの変更を表示
+    setSum("qdSum", qd + " mL/min" + (qd !== 500 ? "・変更あり" : ""), qd !== 500);
+    const pkChanged = prm.v1 !== P.V1 || prm.v2 !== P.V2 || prm.q !== P.Q || prm.thalf !== P.T || koa !== P.KoA;
+    setSum("pkSum", pkChanged ? "変更あり" : "既定値", pkChanged);
     NT.$("absInfo").innerHTML = absHalfH > 0
       ? "推定ピーク（透析なし）: 服用 " + f(pk / 60, 1) + " 時間後<br>透析開始時点の未吸収量: " + f(unabsStart, 0) + " %"
       : "服用直後に全量が血中に入る想定です。";

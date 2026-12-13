@@ -101,6 +101,7 @@ table.tbl tr.hl td { background: #d1e7dd; font-weight: 700; }
 .lbl-row { display: flex; align-items: center; gap: 6px; margin-bottom: 3px; }
 .lbl-row > label { font-size: .85rem; font-weight: 600; color: var(--text-sub); }
 .sum-note { font-weight: 400; font-size: .8rem; color: var(--muted); margin-left: 6px; }
+.sum-note.changed { color: var(--warn-tx); font-weight: 700; }
 .tip { display: inline-block; }
 .tip-btn {
   width: 20px; height: 20px; border-radius: 50%; border: 0; padding: 0; cursor: pointer;

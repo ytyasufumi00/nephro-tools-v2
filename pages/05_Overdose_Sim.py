@@ -201,12 +201,20 @@ st.title("🚑 薬物過量投与 透析除去シミュレーター\n 対象薬�
 st.sidebar.header("1. 患者・透析条件")
 weight = st.sidebar.number_input("患者体重 (kg)", value=60.0, step=1.0)
 qb = st.sidebar.slider("血流量 Qb (mL/min)", 100, 400, 200, step=10)
-qd = st.sidebar.slider("透析液流量 Qd (mL/min)", 10, 800, 500, step=50)
 hd_duration = st.sidebar.slider("透析時間 (時間)", 1, 12, 4) * 60
 
 # 入力単位を「時間」に変更
 hd_start_hours = st.sidebar.number_input("服用から透析開始まで (時間)", value=2.0, step=0.5)
 hd_start = int(hd_start_hours * 60) # 分換算
+
+# 通常は変更しない項目は折りたたむ。
+# ※ 見出しを動的に変えると入力中に折りたたまれるため、見出しは固定し、既定値から変更した場合は上に注記を出す
+QD_DEFAULT = 500
+qd_note = st.sidebar.empty()
+with st.sidebar.expander("透析液流量 Qd（通常は変更不要）", expanded=False):
+    qd = st.slider("透析液流量 Qd (mL/min)", 10, 800, QD_DEFAULT, step=50, key="qd")
+if qd != QD_DEFAULT:
+    qd_note.caption(f"⚠ 透析液流量を {qd} mL/min に変更中（既定 {QD_DEFAULT}）")
 
 st.sidebar.header("2. 薬剤選択・設定")
 drug_list = [
@@ -276,24 +284,32 @@ default_params = {
 
 p = default_params[drug_choice]
 
-with st.sidebar.expander("薬剤パラメータ詳細設定", expanded=True):
-    # 入力は常にmg単位
-    overdose_amount = st.number_input("摂取量 (mg)", value=p['dose'], step=100)
-    
+# 入力は常にmg単位
+overdose_amount = st.sidebar.number_input("摂取量 (mg)", value=p['dose'], step=100)
+
+# 薬剤パラメータ（通常は変更しないため折りたたむ。既定値から変更した場合は上に注記）
+pk_keys = {
+    f"v1_{drug_choice}": p['V1'], f"v2_{drug_choice}": p['V2'], f"thalf_{drug_choice}": float(p['T1/2']),
+    f"koa_{drug_choice}": int(p['KoA']), f"q_{drug_choice}": p['Q'],
+}
+pk_note = st.sidebar.empty()
+with st.sidebar.expander("薬剤パラメータ詳細設定（通常は変更不要）", expanded=False):
     st.caption(f"▼ {drug_choice} 設定値")
     col_v1, col_v2 = st.columns(2)
     with col_v1:
-        v1_pk = st.slider("V1 (L/kg) 中心室", 0.05, 2.0, p['V1'], 0.01)
+        v1_pk = st.slider("V1 (L/kg) 中心室", 0.05, 2.0, p['V1'], 0.01, key=f"v1_{drug_choice}")
     with col_v2:
-        v2_pk = st.slider("V2 (L/kg) 末梢室", 0.05, 10.0, p['V2'], 0.01)
-    
+        v2_pk = st.slider("V2 (L/kg) 末梢室", 0.05, 10.0, p['V2'], 0.01, key=f"v2_{drug_choice}")
+
     col_k1, col_k2 = st.columns(2)
     with col_k1:
-        t_half = st.number_input("半減期 (時間)", value=float(p['T1/2']), help="下の表を参考に設定")
+        t_half = st.number_input("半減期 (時間)", value=float(p['T1/2']), help="下の表を参考に設定", key=f"thalf_{drug_choice}")
     with col_k2:
-        koa = st.number_input("KoA (mL/min)", value=int(p['KoA']))
-        
-    q_inter = st.slider("組織間移行クリアランス Q (L/min)", 0.01, 2.0, p['Q'], 0.01, help="小さいほどリバウンド大")
+        koa = st.number_input("KoA (mL/min)", value=int(p['KoA']), key=f"koa_{drug_choice}")
+
+    q_inter = st.slider("組織間移行クリアランス Q (L/min)", 0.01, 2.0, p['Q'], 0.01, help="小さいほどリバウンド大", key=f"q_{drug_choice}")
+if any(st.session_state.get(k, v) != v for k, v in pk_keys.items()):
+    pk_note.caption("⚠ 薬剤パラメータを既定値から変更中")
 
 # --- 吸収速度（任意） ---
 # 吸収半減期 (時間) の既定値 [標準, 遅い]。「速い」は標準の 1/2。
@@ -325,6 +341,7 @@ abs_presets = {
     "遅い（徐放製剤・大量服薬）": abs_slow,
     "手入力": None,
 }
+abs_note = st.sidebar.empty()
 with st.sidebar.expander("吸収速度（任意）", expanded=False):
     col_ap, col_tip = st.columns([5, 1], vertical_alignment="bottom")
     with col_ap:
@@ -340,6 +357,8 @@ with st.sidebar.expander("吸収速度（任意）", expanded=False):
         abs_half_h = abs_presets[abs_preset]
         st.caption(f"吸収半減期: {abs_half_h} 時間（「手入力」で変更可）")
     abs_info = st.empty()
+if abs_preset != "標準":
+    abs_note.caption(f"⚠ 吸収速度: {abs_preset.split('（')[0]}（吸収半減期 {abs_half_h} 時間）")
 
 current_params = {
     'V1_per_kg': v1_pk, 'V2_per_kg': v2_pk, 
