@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>LDL Global Target &amp; Risk Calculator</title>
+<link rel="stylesheet" href="../assets/common.css">
+<link rel="manifest" href="../manifest.webmanifest">
+<meta name="theme-color" content="#0b1424">
+<link rel="icon" href="../img/icon-192.png">
+<link rel="apple-touch-icon" href="../img/icon-192.png">
+<script src="../assets/common.js"></script>
+<script src="../assets/pwa.js" defer></script>
+<style>
+  .bars { width: 100%; max-width: 760px; }
+  .bars text { font-size: 12px; fill: #334155; }
+</style>
+</head>
+<body>
+<header class="topbar">
+  <a class="home" href="../index.html">← ホーム</a>
+  <div class="ttl">🌐 LDL管理目標 &amp; 心血管リスク確率計算<small>最新の「管理目標値 (Lower is Better)」と、従来の「発症確率 (Risk Score)」の比較</small></div>
+</header>
+
+<div class="app">
+  <aside class="side">
+    <button class="side-toggle" type="button"><span>👤 患者プロファイル入力</span><span>▲ 閉じる</span></button>
+    <div class="side-body">
+      <h2>患者プロファイル入力</h2>
+      <div class="fld"><label for="age">年齢</label><input id="age" type="number" min="20" max="100" step="1" value="50"></div>
+      <div class="fld"><span class="lbl">性別</span>
+        <div class="radios"><label><input type="radio" name="gender" value="男性">男性</label><label><input type="radio" name="gender" value="女性" checked>女性</label></div></div>
+
+      <h3>検査値</h3>
+      <div class="fld"><label for="ldl">LDLコレステロール (mg/dL)</label><input id="ldl" type="number" min="0" max="500" step="1" value="160"></div>
+      <div class="fld"><label for="hdl">HDLコレステロール (mg/dL)</label><input id="hdl" type="number" min="0" max="200" step="1" value="50"></div>
+      <div class="fld"><label for="sbp">収縮期血圧 (SBP)</label><input id="sbp" type="number" min="80" max="250" step="1" value="110"></div>
+      <div class="fld"><label for="dbp">拡張期血圧 (DBP)</label><input id="dbp" type="number" min="40" max="150" step="1" value="60"></div>
+
+      <h3>病歴・習慣</h3>
+      <label class="chk"><input type="checkbox" id="smoker">喫煙習慣あり</label>
+      <label class="chk"><input type="checkbox" id="dm">糖代謝異常 (糖尿病など)</label>
+      <label class="chk"><input type="checkbox" id="ckd">慢性腎臓病 (CKD)</label>
+      <label class="chk"><input type="checkbox" id="htmed">降圧薬の内服あり</label>
+      <hr>
+      <p><b>動脈硬化性疾患の既往</b></p>
+      <label class="chk"><input type="checkbox" id="cad">冠動脈疾患 (心筋梗塞・狭心症)</label>
+      <label class="chk"><input type="checkbox" id="other">脳梗塞 / PAD (末梢動脈疾患)</label>
+      <div id="secondary" hidden>
+        <p class="caption">✅ 既往あり (二次予防)</p>
+        <label class="chk"><input type="checkbox" id="veryHigh">高リスク病態 (ACS, FH, DM合併)</label>
+        <label class="chk"><input type="checkbox" id="extreme">Extreme Risk (再発・難治性)</label>
+      </div>
+      <label class="chk"><input type="checkbox" id="fh">家族性高コレステロール血症 (FH)</label>
+    </div>
+  </aside>
+
+  <main class="main">
+    <div class="tabs" data-tabs>
+      <button data-tab="tab1" class="active">🎯 管理目標値 (Modern)</button>
+      <button data-tab="tab2">📉 発症確率 (Legacy)</button>
+    </div>
+    <section id="tab1" class="tab-panel">
+      <h3>現在のガイドラインに基づく管理目標</h3>
+      <div id="targets"></div>
+      <div id="barChart"></div>
+    </section>
+    <section id="tab2" class="tab-panel" hidden>
+      <h3>10年以内の冠動脈疾患発症確率</h3>
+      <div id="probs"></div>
+      <hr>
+      <div class="alert info"><b>💡 スコアの違いについて:</b><br>
+        久山町スコア（左）は、画像の通り「年齢を点数に加算せず、年齢別の列を参照する」方式です。
+        80代女性でLDLが高値でも、性別点数(0点)などの影響でFraminghamより数値は低く出ますが、
+        これは「日本人は欧米に比べて心筋梗塞の発症率が低い」という疫学実態を反映しています。</div>
+    </section>
+  </main>
+</div>
+
+<script>
+(function () {
+  const { num, radio, chk, f, metric, alert } = NT;
+
+  /** Framingham Risk Score (2008 General CVD) */
+  function framingham(age, gender, tc, hdl, sbp, treated, smoker, dm) {
+    let b;
+    if (gender === "男性") b = { age: 3.06117, tc: 1.12370, hdl: -0.93263, sbpT: 1.99881, sbpU: 1.93303, smoke: 0.65451, dm: 0.57367, mean: 23.9802, s0: 0.88936 };
+    else b = { age: 2.32888, tc: 1.20904, hdl: -0.70833, sbpT: 2.82263, sbpU: 2.76157, smoke: 0.52873, dm: 0.69154, mean: 26.1931, s0: 0.95012 };
+    let score = b.age * Math.log(age) + b.tc * Math.log(tc) + b.hdl * Math.log(hdl);
+    score += treated ? b.sbpT * Math.log(sbp) : b.sbpU * Math.log(sbp);
+    if (smoker) score += b.smoke;
+    if (dm) score += b.dm;
+    const risk = 1 - Math.pow(b.s0, Math.exp(score - b.mean));
+    return Math.min(risk * 100, 99.9);
+  }
+
+  /** 久山町研究スコア (JAS 2022) */
+  const LOOKUP = [
+    [1.0, 1.0, 1.7, 3.4], [1.0, 1.0, 1.9, 3.9], [1.0, 1.0, 2.2, 4.5], [1.0, 1.1, 2.6, 5.2], [1.0, 1.3, 3.0, 6.0],
+    [1.0, 1.4, 3.4, 6.9], [1.0, 1.7, 3.9, 7.9], [1.0, 1.9, 4.5, 9.1], [1.1, 2.2, 5.2, 10.4], [1.3, 2.6, 6.0, 11.9],
+    [1.4, 3.0, 6.9, 13.6], [1.7, 3.4, 7.9, 15.5], [1.9, 3.9, 9.1, 17.7], [2.2, 4.5, 10.4, 20.2], [2.6, 5.2, 11.9, 22.9],
+    [3.0, 6.0, 13.6, 25.9], [3.4, 6.9, 15.5, 29.3], [3.9, 7.9, 17.7, 33.0], [4.5, 9.1, 20.2, 37.0], [5.2, 10.4, 22.9, 41.1],
+  ];
+  function hisayama(age, gender, ldl, hdl, sbp, smoker, dm) {
+    let pts = gender === "男性" ? 7 : 0;
+    if (sbp < 120) pts += 0; else if (sbp <= 129) pts += 1; else if (sbp <= 139) pts += 2; else if (sbp <= 159) pts += 3; else pts += 4;
+    if (dm) pts += 1;
+    if (ldl < 120) pts += 0; else if (ldl <= 139) pts += 1; else if (ldl <= 159) pts += 2; else pts += 3;
+    if (hdl >= 60) pts += 0; else if (hdl >= 40) pts += 1; else pts += 2;
+    if (smoker) pts += 2;
+    let col;
+    if (age < 40) return [0, pts];
+    else if (age < 50) col = 0; else if (age < 60) col = 1; else if (age < 70) col = 2; else col = 3;
+    return [LOOKUP[Math.max(0, Math.min(pts, 19))][col], pts];
+  }
+
+  function bars(targets, current) {
+    const labels = ["日本 (JAS)", "欧州 (ESC)", "米国 (ACC)"];
+    const vals = [targets.JP, targets.EU, targets.US];
+    const colors = ["#FF9999", "#9999FF", "#99FF99"];
+    const W = 640, H = 340, M = { l: 44, r: 20, t: 34, b: 36 };
+    const ymax = Math.max(current, ...vals) * 1.12 || 1;
+    const pw = W - M.l - M.r, ph = H - M.t - M.b, bw = pw / 3;
+    const Y = (v) => M.t + ph * (1 - v / ymax);
+    let s = '<svg class="bars" viewBox="0 0 ' + W + " " + H + '">';
+    const st = ymax > 200 ? 50 : ymax > 100 ? 25 : 20;
+    for (let v = 0; v <= ymax; v += st) s += '<line x1="' + M.l + '" x2="' + (W - M.r) + '" y1="' + Y(v) + '" y2="' + Y(v) + '" stroke="#e5e9f0"/><text x="' + (M.l - 6) + '" y="' + (Y(v) + 4) + '" text-anchor="end">' + v + "</text>";
+    vals.forEach((v, i) => {
+      const x = M.l + bw * i + bw * 0.15;
+      s += '<rect x="' + x + '" y="' + Y(v) + '" width="' + bw * 0.7 + '" height="' + (M.t + ph - Y(v)) + '" fill="' + colors[i] + '"/>';
+      s += '<text x="' + (x + bw * 0.35) + '" y="' + (Y(v) + 18) + '" text-anchor="middle" font-weight="700">' + v + "</text>";
+      s += '<text x="' + (M.l + bw * i + bw / 2) + '" y="' + (H - 12) + '" text-anchor="middle">' + labels[i] + "</text>";
+    });
+    const cy = Y(current);
+    s += '<polyline points="' + [0, 1, 2].map((i) => M.l + bw * i + bw / 2 + "," + cy).join(" ") + '" fill="none" stroke="red" stroke-width="3" stroke-dasharray="8 5"/>';
+    [0, 1, 2].forEach((i) => (s += '<circle cx="' + (M.l + bw * i + bw / 2) + '" cy="' + cy + '" r="5" fill="red"/>'));
+    s += '<text x="' + (W - M.r) + '" y="16" text-anchor="end" fill="red" font-weight="700">― あなたの現在値 ' + current + " mg/dL</text>";
+    s += '<rect x="' + M.l + '" y="6" width="12" height="12" fill="#bbb"/><text x="' + (M.l + 16) + '" y="16">目標値</text>';
+    return s + "</svg>";
+  }
+
+  function render() {
+    const age = num("age"), gender = radio("gender"), ldl = num("ldl"), hdl = num("hdl"), sbp = num("sbp"), dbp = num("dbp");
+    const smoker = chk("smoker"), dm = chk("dm"), ckd = chk("ckd"), htmed = chk("htmed");
+    const cad = chk("cad"), other = chk("other"), fh = chk("fh");
+    const sec = cad || other;
+    NT.$("secondary").hidden = !sec;
+    const veryHigh = sec && chk("veryHigh"), extreme = sec && chk("extreme");
+    const tc = ldl + hdl + 30;
+
+    let rf = 0;
+    if (sbp >= 130 || dbp >= 85) rf++;
+    if (smoker) rf++;
+    if (hdl < 40) rf++;
+    if ((gender === "男性" && age >= 45) || (gender === "女性" && age >= 55)) rf++;
+
+    const t = { JP: 0, EU: 0, US: 0 };
+    if (cad) t.JP = extreme ? 55 : veryHigh ? 70 : 100;
+    else if (other) t.JP = 120;
+    else if (fh || ckd || dm) t.JP = 120;
+    else if (rf >= 2) t.JP = 140;
+    else t.JP = 160;
+
+    const ascvd = cad || other;
+    if (ascvd) t.EU = extreme ? 40 : 55;
+    else if ((dm && rf >= 1) || ckd || fh) t.EU = 55;
+    else if (dm || fh) t.EU = 70;
+    else if (rf >= 3) t.EU = 100;
+    else t.EU = 116;
+
+    if (ascvd) t.US = veryHigh || extreme ? 55 : 70;
+    else if (dm || fh) t.US = 70;
+    else if (rf >= 2) t.US = 100;
+    else t.US = 130;
+
+    const d = (target) => {
+      const v = ldl - target;
+      return v === 0 ? ["0", ""] : [(v > 0 ? "▲ " : "▼ ") + Math.abs(v), v > 0 ? "down" : "up"];
+    };
+    const [dj, cj] = d(t.JP), [de, ce] = d(t.EU), [du, cu] = d(t.US);
+    NT.$("targets").innerHTML = '<div class="metrics">' +
+      metric("🇯🇵 日本 (JAS)", "&lt; " + t.JP, dj, cj) + metric("🇪🇺 欧州 (ESC)", "&lt; " + t.EU, de, ce) + metric("🇺🇸 米国 (ACC)", "&lt; " + t.US, du, cu) + "</div>";
+    NT.$("barChart").innerHTML = bars(t, ldl);
+
+    let h = "";
+    if (sec) {
+      h += alert("error", "⛔ <b>リスク判定対象外 (Secondary Prevention)</b>");
+      h += "<p><b>現在、サイドバーで「動脈硬化性疾患の既往」が選択されています。</b><br>既往がある患者さんの場合、リスクは確率計算の範囲を超えて <b>「極めて高リスク」</b> となり、数値化することは不適切です。<br>直ちに二次予防の厳格な目標値 (<b>" + t.JP + " mg/dL未満</b>) を目指してください。</p>";
+    } else {
+      const frs = framingham(age, gender, tc, hdl, sbp, htmed, smoker, dm);
+      const [hp, hpts] = hisayama(age, gender, ldl, hdl, sbp, smoker, dm);
+      h += '<div class="grid2"><div><h3>🇯🇵 久山町研究スコア (JAS 2022)</h3>' +
+        "<p><b>発症確率: 約 " + hp + "%</b></p>" +
+        '<div class="progress"><div style="width:' + Math.min(hp, 100) + '%"></div></div>' +
+        "<p>スコア合計: " + hpts + "点</p>" +
+        '<p class="caption">出典: 日本動脈硬化学会 動脈硬化性疾患予防ガイドライン2022年版</p>' +
+        alert("warning", "⚠️ <b>注意:</b> この確率は「冠動脈疾患（心筋梗塞等）」の発症予測です。脳卒中は含まれません。") +
+        "</div><div><h3>🌎 世界標準 (Framingham)</h3>" +
+        "<p><b>全心血管疾患 発症確率: 約 " + f(frs, 1) + "%</b></p>" +
+        '<div class="progress"><div style="width:' + Math.max(0, Math.min(frs, 100)) + '%"></div></div>' +
+        alert("info", "ℹ️ <b>CVD全般の予測</b>") +
+        '<p class="caption">心筋梗塞に加え、脳卒中、心不全などを含みます。</p></div></div>';
+    }
+    NT.$("probs").innerHTML = h;
+  }
+
+  NT.onInput(render);
+  document.addEventListener("DOMContentLoaded", render);
+})();
+</script>
+</body>
+</html>

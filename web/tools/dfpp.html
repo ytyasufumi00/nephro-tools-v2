@@ -1,0 +1,317 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DFPP Sim Ver.36.3 信州上田医療センター腎臓内科</title>
+<link rel="stylesheet" href="../assets/common.css">
+<link rel="manifest" href="../manifest.webmanifest">
+<meta name="theme-color" content="#0b1424">
+<link rel="icon" href="../img/icon-192.png">
+<link rel="apple-touch-icon" href="../img/icon-192.png">
+<script src="../assets/common.js"></script>
+<script src="../assets/pwa.js" defer></script>
+</head>
+<body>
+<header class="topbar">
+  <a class="home" href="../index.html">← ホーム</a>
+  <div class="ttl">🧮 DFPP Advanced Simulator Ver.36.3<small>二重濾過血漿交換 — 信州上田医療センター 腎臓内科</small></div>
+</header>
+
+<div class="app">
+  <aside class="side">
+    <button class="side-toggle" type="button"><span>⚙️ 1. 条件設定</span><span>▲ 閉じる</span></button>
+    <div class="side-body">
+      <h2>1. 条件設定</h2>
+
+      <details class="exp" open>
+        <summary>👤 患者データ (EPV計算用)</summary>
+        <div class="exp-body">
+          <div class="fld"><label for="weight">体重 (kg)</label><input id="weight" type="number" min="20" max="150" step="0.5" value="60"></div>
+          <div class="fld"><label for="height">身長 (cm) [任意]</label><input id="height" type="number" min="0" max="250" step="1" value="0">
+            <span class="help">入力すると「小川の式」で精密計算します。0の場合は「簡易式(体重/13)」を使用します。</span></div>
+          <div class="fld"><span class="lbl">性別 (小川の式で使用)</span>
+            <div class="radios"><label><input type="radio" name="sex" value="男性" checked>男性</label><label><input type="radio" name="sex" value="女性">女性</label></div></div>
+          <div class="fld"><label for="ht">ヘマトクリット (%)</label><input id="ht" type="number" min="10" max="60" step="0.5" value="30"></div>
+          <div class="fld"><label for="preAlb">治療前アルブミン (g/dL)</label><input id="preAlb" type="number" min="1" max="6" step="0.1" value="3.0"></div>
+        </div>
+      </details>
+
+      <details class="exp" open>
+        <summary>⚙️ 膜とターゲット</summary>
+        <div class="exp-body">
+          <div class="fld"><span class="lbl">膜のプリセット選択</span>
+            <div class="radios col">
+              <label><input type="radio" name="membrane" value="EC-20" checked>EC-20 (小孔径)</label>
+              <label><input type="radio" name="membrane" value="EC-30">EC-30 (中孔径)</label>
+              <label><input type="radio" name="membrane" value="EC-40">EC-40 (大孔径)</label>
+            </div>
+          </div>
+          <p class="caption" id="memDesc"></p>
+          <div class="fld"><label for="scTarget">目的物質 SC</label>
+            <div class="rng"><input id="scTarget" type="range" min="0" max="1" step="0.01" value="0.10"><output></output></div>
+            <span class="help">低いほどよく抜ける（除去される）。</span></div>
+          <div class="fld"><label for="scAlb">アルブミン SC</label>
+            <div class="rng"><input id="scAlb" type="range" min="0" max="1" step="0.01" value="0.40"><output></output></div>
+            <span class="help">高いほど体内に戻る（回収される）。</span></div>
+          <hr>
+          <div class="fld"><label for="targetRr">🎯 目的物質の目標除去率 (%)</label><input id="targetRr" type="number" min="10" max="99.9" step="1" value="70"></div>
+        </div>
+      </details>
+
+      <details class="exp" open>
+        <summary>⏱️ 運用計画 (流量算出)</summary>
+        <div class="exp-body">
+          <p class="caption">目標の処理量をどれくらいの時間で回すか計画します</p>
+          <div class="fld"><label for="timeHr">目標治療時間 (時間)</label><input id="timeHr" type="number" min="1" max="6" step="0.5" value="3"></div>
+          <div class="fld"><label for="discard">廃棄率 (QD/QP比) %</label>
+            <div class="rng"><input id="discard" type="range" min="5" max="30" step="1" value="20"><output></output></div></div>
+          <hr>
+          <div class="fld"><span class="lbl">🧪 補充液レシピ設定 — 調製モード</span>
+            <div class="radios col">
+              <label><input type="radio" name="recipe" value="loss" checked>喪失量に合わせる (推奨)</label>
+              <label><input type="radio" name="recipe" value="fixed">濃度固定 (4.0%)</label>
+            </div>
+            <span class="help">通常は「喪失量に合わせる」を選択してください。EC-20等でAlb喪失が多い場合、4%固定では補充不足になります。</span></div>
+        </div>
+      </details>
+    </div>
+  </aside>
+
+  <main class="main">
+    <div id="result"></div>
+
+    <h2>🖼️ 回路図と設定流量</h2>
+    <div class="grid2">
+      <div><img src="../img/dfpp_circuit.webp" alt="DFPP回路図" width="1400" height="827" loading="lazy"><div class="caption" style="text-align:center">DFPP回路図</div></div>
+      <div id="flowBox"></div>
+    </div>
+
+    <h2>📊 除去量・喪失量シミュレーション</h2>
+    <div id="chart"></div>
+
+    <h2>📚 専門医・研修医のための詳細用語解説</h2>
+    <details class="exp" open>
+      <summary>🔍 1. QP と QD の臨床的意義 (Detailed)</summary>
+      <div class="exp-body">
+        <h4>QP (Plasma Flow: 血漿流量)</h4>
+        <ul>
+          <li><b>定義</b>: 一次膜（分離器）で血液から分離され、二次膜（成分分離器）へ送られる血漿の流量。</li>
+          <li><b>設定目安</b>: 20 〜 40 mL/min。</li>
+        </ul>
+        <h4>QD (Drainage Flow: 廃棄流量)</h4>
+        <ul>
+          <li><b>定義</b>: 二次膜内で濃縮され、最終的に廃棄バッグへ捨てられる流量。</li>
+          <li><b>臨床における「U字カーブ」の罠 (重要)</b>:
+            <ol>
+              <li><b>シミュレーターの計算</b>: 膜特性(SC)が一定と仮定しているため、QDを変更してもAlb喪失量は変化しません。</li>
+              <li><b>実際の臨床</b>: QDとAlb喪失量は <b>「U字型」</b> の関係にあります。
+                <ul>
+                  <li><b>低すぎる (&lt;15%)</b>: 膜内で濃縮が起き、<b>目詰まり(Fouling)</b> で穴が塞がります。行き場を失ったAlbが廃棄ラインへ漏れ出し、喪失が増えます。</li>
+                  <li><b>高すぎる (&gt;30%)</b>: 膜は綺麗になりますが、物理的な廃棄量が増え <b>全血漿交換(PE)</b> に近づくため、Alb喪失が増えます。</li>
+                </ul></li>
+              <li><b>結論</b>: <b>QPの 20% 前後</b> が、目詰まりを防ぎつつ廃棄を抑える最適解（スイートスポット）です。</li>
+            </ol></li>
+        </ul>
+      </div>
+    </details>
+    <details class="exp" open>
+      <summary>💉 2. アルブミン補充目安 (20%製剤)</summary>
+      <div class="exp-body"><div class="alert info">現在は <b>20%アルブミン製剤</b> が主流のため、<b>50mL = 10g</b> で計算しています。</div></div>
+    </details>
+    <details class="exp" open>
+      <summary>⚗️ 3. SC (ふるい係数) と 阻止率 (RC)</summary>
+      <div class="exp-body"><ul>
+        <li><b>SC (Sieving Coefficient)</b>: 膜を「通り抜けて体に戻る」割合 (0.0 〜 1.0)。</li>
+        <li><b>RC (Rejection Coefficient)</b>: 膜で「阻止されて廃棄される」割合 (RC = 1 − SC)。</li>
+      </ul></div>
+    </details>
+    <details class="exp" open>
+      <summary>⚠️ 4. カタログ値・他サイトとの乖離理由 (重要)</summary>
+      <div class="exp-body">
+        <div class="alert info"><b>「メーカーの計算サイトと結果が違う」</b> 場合、使用しているデータの前提が異なることが主な要因です。</div>
+        <h4>① ふるい係数 (SC) の基準差 (In vitro vs In vivo)</h4>
+        <ul>
+          <li><b>他サイト</b>:<ul>
+            <li>添付文書に記載された <b>牛アルブミン血清 (In vitro)</b> のデータである <b>SC=0.6 (EC-20)</b> や、</li>
+            <li>旭化成カスケードフロー資料にある <b>SC=0.35 (ヒト血漿 In vitro)</b> など、</li>
+            <li>データソースが混在しており、他サイトの予測式もこれら（特に仕様値の0.6）を参照している場合が多いと思われます。</li></ul></li>
+          <li><b>本アプリ</b>:<ul><li>ヒト血漿での <b>二次膜形成 (Fouling)</b> を考慮し、実測値に近い <b>SC=0.4</b> で厳しく計算しています。</li></ul></li>
+          <li><b>結果</b>:<ul><li>本アプリの方がアルブミン喪失量（補充必要量）が多く算出されます。これは <b>補充不足による低血圧等のトラブルを防ぐため、安全サイド</b> の数値を出すように設計しているためです。</li></ul></li>
+        </ul>
+        <h4>② 循環血漿量 (EPV) 計算式の違い</h4>
+        <ul>
+          <li><b>簡易式</b>: <code>体重 ÷ 13</code>。簡便ですが、肥満や痩せ型で誤差が出ます。</li>
+          <li><b>小川の式</b>: 日本人の体格に合わせた精密式。身長・体重・性別を用います。</li>
+          <li><b>結果</b>: 身長を入力して小川の式を使うと、簡易式より正確なPVが算出され、処理量設定の精度が上がります。</li>
+        </ul>
+      </div>
+    </details>
+    <details class="exp" open>
+      <summary>🩸 5. 循環血漿量 (EPV) の計算ロジック詳細</summary>
+      <div class="exp-body">
+        <p><b>EPV (Estimated Plasma Volume)</b> は、治療のベースとなる「患者さんの体内の血漿総量」です。</p>
+        <ul>
+          <li><b>簡易式</b>: <span class="formula" style="display:inline-block;margin:2px 0">EPV = Weight / 13 × (1 − Ht/100)</span></li>
+          <li><b>小川の式</b>: 身長・体重・性別から <i>BV</i> を求め、(1 − Ht) を掛けて算出します。</li>
+        </ul>
+      </div>
+    </details>
+    <details class="exp" open>
+      <summary>🧮 6. 必要処理量の計算ロジック (One-compartment model) 詳細</summary>
+      <div class="exp-body">
+        <p>血液浄化では、浄化された血液が体内に戻って混ざるため、濃度は対数的に減衰します。</p>
+        <h4>計算式</h4>
+        <div class="formula">V<sub>treated</sub> = − EPV × ln(1 − RR) ÷ RC</div>
+        <ol>
+          <li><b>RR (Removal Rate)</b>: 目標除去率。</li>
+          <li><b>ln (自然対数)</b>: 「薄まりながら減る」効率低下を補正。</li>
+          <li><b>RC (Rejection Coefficient)</b>: 膜の実質的な除去能力 (1 − SC)。</li>
+        </ol>
+      </div>
+    </details>
+  </main>
+</div>
+
+<script>
+(function () {
+  const { num, radio, f, metric, alert } = NT;
+  const PRESETS = {
+    "EC-20": { t: 0.10, a: 0.40, desc: "小孔径: IgG除去は強力だが、二次膜形成によりAlbも抜けやすい(実測SC 0.35~0.4)。" },
+    "EC-30": { t: 0.40, a: 0.70, desc: "中孔径: バランス型。" },
+    "EC-40": { t: 0.70, a: 0.85, desc: "大孔径: Albはよく戻る(SC高)が、除去効率は悪い。" },
+  };
+  // 膜ごとにスライダー値を記憶（Streamlit版の key=sc_target_{preset} と同じ挙動）
+  const memo = {};
+  let curMem = "EC-20";
+  function onMembrane() {
+    memo[curMem] = { t: NT.$("scTarget").value, a: NT.$("scAlb").value };
+    curMem = radio("membrane");
+    const p = PRESETS[curMem];
+    const m = memo[curMem] || { t: p.t, a: p.a };
+    NT.setVal("scTarget", m.t);
+    NT.setVal("scAlb", m.a);
+    NT.$("memDesc").textContent = "特徴: " + p.desc;
+  }
+  document.querySelectorAll('input[name="membrane"]').forEach((r) => r.addEventListener("change", onMembrane));
+  NT.$("memDesc").textContent = "特徴: " + PRESETS["EC-20"].desc;
+
+  function runSimulation(p) {
+    let bvL, epv, calcName, calcDesc;
+    if (p.height > 0) {
+      const hm = p.height / 100.0;
+      if (p.sex === "男性") bvL = 0.168 * hm ** 3 + 0.050 * p.weight + 0.444;
+      else bvL = 0.250 * hm ** 3 + 0.0625 * p.weight - 0.662;
+      epv = bvL * (1 - p.ht / 100);
+      calcName = "小川の式 (Ogawa Formula)";
+      calcDesc = "身長(" + p.height + "cm)・体重・性別から精密計算";
+    } else {
+      bvL = p.weight / 13.0;
+      epv = bvL * (1 - p.ht / 100);
+      calcName = "簡易式 (Weight based)";
+      calcDesc = "体重 ÷ 13 × (1 - Ht) で計算";
+    }
+    const effT = 1 - p.scTarget, effA = 1 - p.scAlb;
+    if (effT <= 0.001) return { error: "⚠️ SCが高すぎて計算不可" };
+    let rr = p.targetRr / 100.0;
+    if (rr >= 0.999) rr = 0.999;
+    let reqPv = -Math.log(1 - rr) / effT;
+    if (!isFinite(reqPv)) reqPv = 100.0;
+    const vTreated = reqPv * epv;
+    const albLoss = vTreated * (p.preAlb * 10) * effA;
+    const qp = (vTreated * 1000) / (p.timeHr * 60);
+    const qd = qp * (p.discard / 100.0);
+    const waste = (qd * (p.timeHr * 60)) / 1000;
+    return { epv, vTreated, reqPv, albLoss, qp, qd, waste, calcName, calcDesc };
+  }
+
+  function render() {
+    const p = {
+      weight: num("weight"), height: num("height"), sex: radio("sex"), ht: num("ht"), preAlb: num("preAlb"),
+      scTarget: num("scTarget"), scAlb: num("scAlb"), targetRr: num("targetRr"),
+      timeHr: num("timeHr"), discard: num("discard"), recipe: radio("recipe"),
+    };
+    const r = runSimulation(p);
+    const out = NT.$("result");
+    if (r.error) {
+      out.innerHTML = alert("error", r.error);
+      NT.$("flowBox").innerHTML = "";
+      NT.$("chart").innerHTML = "";
+      return;
+    }
+    let h = "<h2 style='margin-top:.2em'>2. シミュレーション結果</h2>";
+    if (r.reqPv > 2.0) h += alert("warning", "⚠️ <b>高負荷警告</b>: " + f(r.reqPv, 1) + " PV の処理が必要です。");
+    h += r.calcName.includes("小川")
+      ? alert("success", "✅ <b>" + r.calcName + "</b> を使用: " + r.calcDesc)
+      : alert("info", "ℹ️ <b>" + r.calcName + "</b> を使用: " + r.calcDesc);
+    const bottles = Math.ceil(r.albLoss / 10.0);
+    h += '<div class="metrics">' +
+      metric("推定循環血漿量 (EPV)", f(r.epv, 2) + " L", "計算式: " + r.calcName) +
+      metric("必要な総処理量", f(r.vTreated, 1) + " L", "▲ " + f(r.reqPv, 2) + " PV", "down") +
+      metric("予想Alb喪失量", f(r.albLoss, 0) + " g", "▲ 補充目安: " + bottles + " 本 (20% 50mL)", "down") +
+      "</div>";
+    h += '<p class="caption">ℹ️ Alb喪失計算 = 処理量 ' + f(r.vTreated, 1) + "L × 濃度 " + f(p.preAlb * 10, 0) + "g/L × 喪失率 " + f(1 - p.scAlb, 2) + " (SC=" + p.scAlb + ")</p>";
+    h += alert("info", "📋 <b>処方目安</b> (" + p.timeHr + "時間): QP <b>" + f(r.qp, 0) + "</b> mL/min / QD <b>" + f(r.qd, 1) + "</b> mL/min / 置換液 <b>" + f(r.waste, 1) + "</b> L");
+
+    // ---- 補充液レシピ ----
+    h += "<hr><h2>🧪 補充液調製レシピ (フィジオ140 + 20%Alb)</h2>";
+    if (p.recipe === "loss") {
+      const needG = r.albLoss, needVolL = needG / 200.0;
+      const conc = needG / (r.waste * 10);
+      if (needVolL > r.waste) {
+        h += alert("error", "⚠️ <b>警告</b>: アルブミン喪失量が多すぎて、予定の置換液量(廃液量)に収まりません！QDを増やすか、別経路での補充を検討してください。");
+      } else {
+        const physio = r.waste - needVolL;
+        h += "<h4>✅ 目標: 喪失した <b>" + f(r.albLoss, 0) + "g</b> を完全に補充する</h4>";
+        h += '<div class="grid2"><div>' + alert("warning", "<b>推奨レシピ (全体量 " + f(r.waste, 1) + "L 分)</b>") +
+          '<pre class="code">[ ベース液 ]\nフィジオ140  : ' + f(physio, 2) + " L\n\n[ 添加剤 ]\n20%アルブミン : " + f(needVolL * 1000, 0) + " mL\n             (約 " + f((needVolL * 1000) / 50, 1) + " 本)\n---------------------------\n合計液量     : " + f(r.waste, 2) + " L\nアルブミン量 : " + f(r.albLoss, 0) + " g (" + f(conc, 1) + "%)</pre></div><div>" +
+          alert("info", "<b>作成のポイント</b>") +
+          (conc > 6.0 ? "<p>⚠️ <b>高濃度です</b>: EC-20等を使用時は喪失量が多いため、通常より高濃度の補充が必要です。</p>" : "<p>標準的な濃度範囲です。</p>") +
+          "</div></div>";
+      }
+    } else {
+      const supplied = r.waste * 10 * 4.0, diff = supplied - r.albLoss;
+      h += "<h4>⚠️ 設定: 濃度 <b>4.0%</b> で固定作成</h4>";
+      if (diff < -5.0) h += alert("error", "⛔ <b>危険</b>: アルブミンが <b>" + f(Math.abs(diff), 0) + " g 不足</b> します！");
+      else if (diff > 5.0) h += alert("warning", "アルブミンが <b>" + f(diff, 0) + " g 過剰</b> です。");
+      else h += alert("success", "バランスは概ね良好です。");
+      const va = r.waste * 0.2, vp = r.waste * 0.8;
+      h += '<pre class="code">[ 4%固定レシピ ]\nフィジオ140  : ' + f(vp, 2) + " L\n20%アルブミン : " + f(va * 1000, 0) + " mL (" + f((va * 1000) / 50, 1) + " 本)\n補充Alb量    : " + f(supplied, 0) + " g (不足: " + f(Math.abs(diff), 0) + " g)</pre>";
+    }
+    out.innerHTML = h;
+
+    NT.$("flowBox").innerHTML = "<h4>⚙️ 計算された流量</h4>" +
+      '<div class="metrics" style="grid-template-columns:1fr">' +
+      metric("🟡 QP (血漿流量)", f(r.qp, 0) + " mL/min", "分離器への供給流量") +
+      metric("🔴 QD (廃棄流量)", f(r.qd, 1) + " mL/min", "成分分離器からの廃棄流量") +
+      metric("🟢 置換液 (=補充液)", f(r.waste, 1) + " L", "総廃液量と同じ量を補充します") +
+      "</div>" +
+      '<div class="kv"><b>設定内容:</b><br>治療時間: ' + p.timeHr + " 時間<br>廃棄率: " + p.discard + " %</div>";
+
+    // ---- グラフ ----
+    const steps = 100, xmax = Math.max(2.0, r.reqPv * 1.2);
+    const x = [], yRr = [], yAlb = [];
+    const slope = r.epv * (p.preAlb * 10) * (1 - p.scAlb);
+    for (let i = 0; i < steps; i++) {
+      const v = (xmax * i) / (steps - 1);
+      x.push(v);
+      yRr.push((1 - Math.exp(-v * (1 - p.scTarget))) * 100);
+      yAlb.push(v * slope);
+    }
+    NT.chart(NT.$("chart"), {
+      height: 400, xLabel: "処理量 (PV)", yLabel: "値 (%, g)",
+      xFmt: (v) => v.toFixed(1), hoverX: (v) => "処理量 " + v.toFixed(2) + " PV",
+      series: [
+        { x, y: yAlb, name: "Alb 喪失量 (g)", color: "#4c78a8", width: 2.5, hoverFmt: (v) => v.toFixed(1) + " g" },
+        { x, y: yRr, name: "目的物質 除去率 (%)", color: "#f58518", width: 2.5, hoverFmt: (v) => v.toFixed(1) + " %" },
+        { x: [r.reqPv], y: [p.targetRr], name: "目標達成点", type: "points", color: "#c1121f", size: 10, hoverFmt: (v) => v.toFixed(1) + " %" },
+      ],
+    });
+  }
+
+  NT.onInput(render);
+  document.addEventListener("DOMContentLoaded", render);
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>信州上田医療センター 腎臓内科 Clinical Suite</title>
+<meta name="description" content="血液浄化・CKDリスク予測・薬物動態・電解質補正を統合した臨床支援ツール集">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#070b14">
+<link rel="icon" href="img/icon-192.png">
+<link rel="apple-touch-icon" href="img/icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Nephro Tools">
+<script src="assets/pwa.js" defer></script>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; min-height: 100vh; color: #e2e8f0;
+    background: radial-gradient(circle at 15% 10%, #0f203c 0%, #070b14 55%, #04070d 100%) fixed;
+    font-family: "Inter", "Hiragino Kaku Gothic ProN", "Hiragino Sans", "Yu Gothic UI", "Meiryo", sans-serif;
+  }
+  .wrap { max-width: 1180px; margin: 0 auto; padding: 22px 18px 40px; }
+  .hero {
+    background: linear-gradient(135deg, rgba(14,165,233,.14) 0%, rgba(15,23,42,.75) 100%);
+    border: 1px solid rgba(56,189,248,.35); border-radius: 16px; padding: 1.8rem 2rem; margin-bottom: 1.4rem;
+    box-shadow: 0 0 30px rgba(14,165,233,.12);
+  }
+  .badge {
+    display: inline-block; font-size: .72rem; font-weight: 700; letter-spacing: .14em; color: #38bdf8;
+    background: rgba(56,189,248,.12); border: 1px solid rgba(56,189,248,.4); padding: .25rem .75rem; border-radius: 999px; margin-bottom: .8rem;
+  }
+  .hero h1 {
+    font-size: clamp(1.35rem, 3.6vw, 2.1rem); font-weight: 800; margin: 0; letter-spacing: .02em;
+    background: linear-gradient(90deg, #f8fafc 0%, #7dd3fc 50%, #38bdf8 100%); -webkit-background-clip: text; background-clip: text; color: transparent;
+  }
+  .hero p { font-size: .95rem; color: #94a3b8; margin: .5rem 0 0; }
+  .search {
+    width: 100%; font: inherit; font-size: 16px; padding: .75rem 1rem; border-radius: 10px;
+    background: rgba(15,23,42,.8); border: 1px solid rgba(56,189,248,.35); color: #f8fafc; outline: none;
+  }
+  .search::placeholder { color: #cbd5e1; }
+  .search:focus { border-color: #7dd3fc; box-shadow: 0 0 0 3px rgba(56,189,248,.2); }
+  .cat {
+    font-size: 1.02rem; font-weight: 700; color: #7dd3fc; letter-spacing: .06em; border-left: 4px solid #38bdf8;
+    padding-left: .75rem; margin: 1.6rem 0 .9rem;
+  }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 14px; }
+  a.card {
+    display: flex; flex-direction: column; text-decoration: none; color: inherit;
+    background: rgba(15,23,42,.65); border: 1px solid rgba(56,189,248,.22); border-radius: 12px;
+    padding: 1rem 1.15rem .85rem; transition: border-color .2s, box-shadow .2s, transform .2s; min-height: 128px;
+  }
+  a.card:hover, a.card:focus-visible { border-color: rgba(56,189,248,.75); box-shadow: 0 0 18px rgba(56,189,248,.2); transform: translateY(-2px); outline: none; }
+  .card .t { font-size: 1.02rem; font-weight: 700; color: #f1f5f9; margin-bottom: .35rem; }
+  .card .d { font-size: .82rem; color: #94a3b8; line-height: 1.5; flex: 1; }
+  .card .go {
+    margin-top: .7rem; align-self: stretch; text-align: center; font-size: .85rem; font-weight: 600; color: #fff;
+    background: linear-gradient(90deg, rgba(14,165,233,.28), rgba(30,58,138,.45)); border: 1px solid rgba(56,189,248,.6);
+    border-radius: 8px; padding: .35rem .8rem;
+  }
+  a.card:hover .go { background: linear-gradient(90deg, rgba(14,165,233,.55), rgba(56,189,248,.5)); }
+  .empty { display: none; margin-top: 1.4rem; padding: .9rem 1rem; border-radius: 10px; background: rgba(30,64,175,.25); border: 1px solid rgba(96,165,250,.4); color: #bfdbfe; }
+  .foot { margin-top: 2.5rem; padding-top: 1rem; border-top: 1px solid rgba(148,163,184,.2); font-size: .78rem; color: #64748b; text-align: center; line-height: 1.7; }
+  .install { display: none; margin-top: .8rem; font: inherit; font-size: .82rem; color: #e0f2fe; background: rgba(14,165,233,.2); border: 1px solid rgba(56,189,248,.5); border-radius: 8px; padding: .35rem .8rem; cursor: pointer; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="hero">
+    <div class="badge">● SYSTEM ONLINE // NEPHRO-TOOLS v2</div>
+    <h1>信州上田医療センター 腎臓内科 Clinical Suite</h1>
+    <p>血液浄化・CKDリスク予測・薬物動態・電解質補正を統合した次世代臨床支援プラットフォーム</p>
+    <button class="install" id="installBtn" type="button">📲 ホーム画面に追加（オフラインでも使えます）</button>
+  </div>
+
+  <input class="search" id="q" type="search" placeholder="🔍 キーワードを入力（例: DFPP, VCM, Na, KFRE, ICLS, QR...）" aria-label="ツールを検索" autocomplete="off">
+  <div id="list"></div>
+  <div class="empty" id="empty">該当するツールが見つかりませんでした。別のキーワードでお試しください。</div>
+
+  <div class="foot">
+    NHO Shinshu Ueda Medical Center — Department of Nephrology<br>
+    ※本ツールは医療従事者の臨床判断を支援する目的で作成されています。最終的な診断・治療方針は各担当医の責任において決定してください。<br>
+    ※すべての計算はお使いの端末のブラウザ内で行われ、入力した値がサーバーへ送信されることはありません。
+  </div>
+</div>
+
+<script>
+const TOOLS = {
+  "🩸 血液浄化・アフェレシス (Blood Purification & Apheresis)": [
+    { title: "DFPP シミュレーター", desc: "二重濾過血漿交換（DFPP）の置換液量・除去効率をシミュレーションします。", path: "tools/dfpp.html", icon: "🔬", tags: "dfpp 血漿交換 アフェレシス" },
+    { title: "SePE シミュレーター", desc: "選択的血漿交換（SePE）の条件設定とアルブミン・IgG動態を予測します。", path: "tools/sepe.html", icon: "🧪", tags: "sepe 血漿交換 アフェレシス" },
+    { title: "CHDF シミュレーター", desc: "持続緩徐式血液濾過透析（CHDF）の浄化量・クリアランスを算出します。", path: "tools/chdf.html", icon: "⚙️", tags: "chdf crrt 透析 集中治療" },
+  ],
+  "📊 CKD・リスク予測・管理 (CKD & Risk Prediction)": [
+    { title: "KFRE 腎不全リスク予測", desc: "Kidney Failure Risk Equationを用い、2年・5年以内の腎代替療法移行リスクを算出します。", path: "tools/kfre.html", icon: "📈", tags: "kfre ckd 予後 透析導入" },
+    { title: "PREVENT 心血管リスク予測", desc: "CKM症候群に対応したAHA PREVENT式で心血管イベント発症リスクを評価します。", path: "tools/prevent.html", icon: "🫀", tags: "prevent ckm 心血管 リスク" },
+    { title: "LDLコレステロール管理", desc: "動脈硬化性疾患予防ガイドラインに基づき、個別のLDL管理目標値を判定します。", path: "tools/ldl.html", icon: "🎯", tags: "ldl 脂質 管理目標" },
+  ],
+  "💊 薬物動態・投与設計 (Pharmacokinetics & Dosing)": [
+    { title: "VCM 投与シミュレーター", desc: "バンコマイシン（VCM）のAUCベース投与設計・血中濃度推移を予測します。", path: "tools/vcm-hd.html", icon: "💉", tags: "vcm バンコマイシン tdm 抗菌薬 透析" },
+    { title: "CKD向け VCM投与設計", desc: "腎機能低下・CKD患者に特化したバンコマイシン投与量調整をサポートします。", path: "tools/vcm-ckd.html", icon: "🛡️", tags: "vcm ckd 腎機能 バンコマイシン 小児" },
+    { title: "CKD 薬剤投与量調整", desc: "eGFR・CCrに応じた主要薬剤の減量・投与間隔調整を素早く確認できます。", path: "tools/ckd-drug.html", icon: "📋", tags: "ckd 薬剤 投与量 腎排泄" },
+    { title: "過量服薬シミュレーター", desc: "中毒・過量服薬時の血中濃度推移や血液浄化適応の検討を支援します。", path: "tools/overdose.html", icon: "⚠️", tags: "overdose 中毒 過量服薬" },
+  ],
+  "⚡ 電解質・救急・ユーティリティ (Electrolytes, Emergency & Tools)": [
+    { title: "血清Na補正シミュレーター", desc: "低Na/高Na血症の補液組成・投与速度による血清Na値の変化を予測します。", path: "tools/sodium.html", icon: "💧", tags: "na ナトリウム 補液 電解質" },
+    { title: "尿中電解質予測システム", desc: "採血推移・補液・食事・尿量から尿中Na/K・予想尿比重を逆算し、SIADHや塩類喪失などの病態を鑑別します。", path: "tools/urine.html", icon: "🧪", tags: "na k 尿 尿中電解質 siadh fena ttkg 補液 電解質 休日" },
+    { title: "Ca・電解質シミュレーター", desc: "補正Ca値やカルシウム代謝に関連する臨床計算を行います。", path: "tools/ca.html", icon: "🦴", tags: "ca カルシウム 電解質" },
+    { title: "ICLS 救急蘇生 Tips", desc: "急変対応・ICLSプロトコルの要点やアルゴリズムを素早く参照できます。", path: "tools/icls.html", icon: "🚑", tags: "icls bls 蘇生 救急" },
+    { title: "QRコード作成ツール", desc: "院内資料や患者説明用URLから高画質なQRコード画像を即座に生成します。", path: "tools/qr.html", icon: "📱", tags: "qr コード 画像 作成" },
+  ],
+};
+
+const esc = (s) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+function render(q) {
+  q = q.trim().toLowerCase();
+  let html = "", any = false;
+  for (const [cat, items] of Object.entries(TOOLS)) {
+    const hit = items.filter((t) => !q || t.title.toLowerCase().includes(q) || t.desc.toLowerCase().includes(q) || t.tags.toLowerCase().includes(q));
+    if (!hit.length) continue;
+    any = true;
+    html += '<div class="cat">' + esc(cat) + '</div><div class="grid">' +
+      hit.map((t) => '<a class="card" href="' + t.path + '"><div class="t">' + t.icon + " " + esc(t.title) + '</div><div class="d">' + esc(t.desc) + '</div><div class="go">ツールを起動 →</div></a>').join("") +
+      "</div>";
+  }
+  document.getElementById("list").innerHTML = html;
+  document.getElementById("empty").style.display = any ? "none" : "block";
+}
+const qEl = document.getElementById("q");
+qEl.addEventListener("input", () => render(qEl.value));
+render("");
+
+// PWA インストールボタン（対応ブラウザのみ表示）
+let deferred = null;
+window.addEventListener("beforeinstallprompt", (e) => {
+  e.preventDefault();
+  deferred = e;
+  document.getElementById("installBtn").style.display = "inline-block";
+});
+document.getElementById("installBtn").addEventListener("click", async () => {
+  if (!deferred) return;
+  deferred.prompt();
+  await deferred.userChoice;
+  deferred = null;
+  document.getElementById("installBtn").style.display = "none";
+});
+</script>
+</body>
+</html>

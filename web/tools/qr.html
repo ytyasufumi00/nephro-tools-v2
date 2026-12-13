@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>QRコード作成</title>
+<link rel="stylesheet" href="../assets/common.css">
+<link rel="manifest" href="../manifest.webmanifest">
+<meta name="theme-color" content="#0b1424">
+<link rel="icon" href="../img/icon-192.png">
+<link rel="apple-touch-icon" href="../img/icon-192.png">
+<script src="../assets/common.js"></script>
+<script src="../vendor/qrcode.js"></script>
+<script src="../assets/pwa.js" defer></script>
+<style>
+  #qrOut { text-align: center; margin-top: 18px; }
+  #qrOut img { width: min(100%, 330px); image-rendering: pixelated; border: 1px solid var(--border); }
+</style>
+</head>
+<body>
+<header class="topbar">
+  <a class="home" href="../index.html">← ホーム</a>
+  <div class="ttl">📱 QRコード作成アプリ<small>入力したWebアドレス（URL）からQRコード画像を生成します</small></div>
+</header>
+<main class="main narrow" style="max-width:720px">
+  <h1>📱 QRコード作成アプリ</h1>
+  <p>入力したWebアドレス（URL）からQRコード画像を生成します。生成はこの端末のブラウザ内だけで行われ、入力内容はどこにも送信されません。</p>
+  <form id="f" class="card">
+    <div class="fld"><label for="url">QRコード化したいURLを入力してください:</label>
+      <input id="url" type="text" inputmode="url" placeholder="https://example.com" autocomplete="off"></div>
+    <button class="btn primary" type="submit">QRコードを作成</button>
+  </form>
+  <div id="msg"></div>
+  <div id="qrOut"></div>
+</main>
+<script>
+(function () {
+  qrcode.stringToBytes = qrcode.stringToBytesFuncs["UTF-8"];
+  NT.$("f").addEventListener("submit", (e) => {
+    e.preventDefault();
+    const url = NT.$("url").value;
+    const out = NT.$("qrOut"), msg = NT.$("msg");
+    out.innerHTML = "";
+    msg.innerHTML = "";
+    if (!url) {
+      msg.innerHTML = NT.alert("warning", "URLを入力してください。");
+      return;
+    }
+    let qr;
+    try {
+      qr = qrcode(0, "H"); // 自動バージョン・エラー訂正レベル H（Python版と同じ）
+      qr.addData(url);
+      qr.make();
+    } catch (err) {
+      msg.innerHTML = NT.alert("error", "文字数が多すぎてQRコードを作成できません。");
+      return;
+    }
+    // box_size=10, border=4 の PNG を作成（Python版と同じ仕様）
+    const box = 10, border = 4, n = qr.getModuleCount(), size = (n + border * 2) * box;
+    const cv = document.createElement("canvas");
+    cv.width = cv.height = size;
+    const ctx = cv.getContext("2d");
+    ctx.fillStyle = "#fff";
+    ctx.fillRect(0, 0, size, size);
+    ctx.fillStyle = "#000";
+    for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (qr.isDark(r, c)) ctx.fillRect((c + border) * box, (r + border) * box, box, box);
+    const png = cv.toDataURL("image/png");
+    out.innerHTML = '<img alt="生成されたQRコード" src="' + png + '"><div class="caption">生成されたQRコード</div>' +
+      '<p><a class="btn primary" style="display:inline-block;text-decoration:none" download="qrcode.png" href="' + png + '">📥 QRコード画像をダウンロード</a></p>';
+  });
+})();
+</script>
+</body>
+</html>

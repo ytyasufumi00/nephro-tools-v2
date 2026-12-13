@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CKD-MBD：カルシウム・マルチアングル評価システム</title>
+<link rel="stylesheet" href="../assets/common.css">
+<link rel="manifest" href="../manifest.webmanifest">
+<meta name="theme-color" content="#0b1424">
+<link rel="icon" href="../img/icon-192.png">
+<link rel="apple-touch-icon" href="../img/icon-192.png">
+<script src="../assets/common.js"></script>
+<script src="../assets/pwa.js" defer></script>
+<style>
+  .bar-svg { width: 100%; display: block; }
+  .bar-svg text { font-family: inherit; }
+  .fcode { display: inline-block; background: #f1f5f9; border: 1px solid var(--border); border-radius: 6px; padding: 4px 8px; font-family: Consolas, "BIZ UDGothic", monospace; font-size: .82rem; color: #0f5132; }
+  .bar-block { background: #fff; border: 1px solid var(--border); border-radius: 10px; padding: 8px 12px 10px; margin: 10px 0 14px; }
+</style>
+</head>
+<body>
+<header class="topbar">
+  <a class="home" href="../index.html">← ホーム</a>
+  <div class="ttl">CKD-MBD：カルシウム・マルチアングル評価システム<small>信州上田医療センター腎臓内科作成</small></div>
+</header>
+
+<main class="main narrow">
+  <h3 style="margin-top:.4em">〜 アルブミン補正公式からイオン化Ca推定へのパラダイムシフト 〜</h3>
+
+  <h2>📋 検査データ入力</h2>
+  <div class="grid2">
+    <div>
+      <p><b>【基本項目】</b></p>
+      <div class="fld"><label for="tca">総カルシウム (mg/dL)</label><input id="tca" type="number" min="4" max="16" step="0.1" value="8.8"></div>
+      <div class="fld"><label for="alb">アルブミン (g/dL)</label><input id="alb" type="number" min="1" max="6" step="0.1" value="3.2"></div>
+      <div class="fld"><label for="phos">無機リン (mg/dL)</label><input id="phos" type="number" min="1" max="15" step="0.1" value="5.5"></div>
+    </div>
+    <div>
+      <p><b>【アニオン構成項目（精緻モデル用）】</b></p>
+      <div class="fld"><label for="na">ナトリウム (mEq/L)</label><input id="na" type="number" min="100" max="160" step="1" value="138"></div>
+      <div class="fld"><label for="cl">クロール (mEq/L)</label><input id="cl" type="number" min="70" max="130" step="1" value="102"></div>
+      <div class="fld"><label for="tco2">総二酸化炭素 または HCO3⁻ (mEq/L)</label><input id="tco2" type="number" min="5" max="40" step="1" value="22"></div>
+    </div>
+  </div>
+
+  <hr>
+  <h2>📊 各指標の目標値から見た「現在地」と計算ロジック</h2>
+  <div id="bars"></div>
+
+  <hr>
+  <div class="tabs" data-tabs>
+    <button data-tab="tabEval" class="active">💡 今回のギャップ評価と臨床解釈</button>
+    <button data-tab="tabCol">📚 変革の背景・エビデンス（補足コラム）</button>
+  </div>
+  <section id="tabEval" class="tab-panel"><div id="evalBox"></div></section>
+  <section id="tabCol" class="tab-panel" hidden>
+    <h3>📌 なぜ今、アルブミン補正（Payneの式）から脱却すべきなのか？</h3>
+    <ul>
+      <li><b>歴史的背景: 50年前の過渡期の遺物</b><br>Payneの補正公式（1973年発表）は、自動分析機や透析医療の黎明期に作られた簡易的な標準化手法です。半世紀が経過した現代のCKD-MBD管理において、この単純な1次関数に依存し続けるリスクが指摘されています。</li>
+      <li><b>科学的根拠: アニオン複合体（Complexation）の無視</b><br>血中Caはアルブミンだけでなく、<b>リン（P）や重炭酸（HCO3⁻）、尿毒素などの小さな陰イオン（アニオン）</b>とも結合します。特に腎不全患者ではこれらが蓄積し、イオン化Caの比率が低下しますが、Payneの式はこの動態を一切計算に入れていません。</li>
+      <li><b>ガイドラインの現在地</b><br>KDIGOガイドラインのCKD-MBDアップデートでは、すでに<b>「総Caに基づくアルブミン補正公式は、一貫して実際のイオン化カルシウムを正確に予測できない」</b>と明記され、公式への過度な依存に対する警鐘が鳴らされています。副甲状腺（CaSR）が感知するのは、生体活性の本体である<b>イオン化カルシウム（I<sub>Ca</sub>）</b>です。</li>
+    </ul>
+    <p><b>【参考文献】</b></p>
+    <ul>
+      <li>Yap &amp; Goldwasser (2022). <i>Can ionized calcium estimation equations replace albumin-corrected calcium?</i> - JLPM</li>
+      <li><i>Clin Chem Lab Med (CCLM) 2026;</i> doi:10.1515/cclm-2026-0545</li>
+    </ul>
+  </section>
+</main>
+
+<script>
+(function () {
+  const { num, f, alert } = NT;
+
+  /** 現在地バー（目標域を緑で網掛け）。dual=true で上部に mg/dL 換算軸 */
+  function bar(val, range, target, title, unit, color, dual) {
+    const W = 760, H = dual ? 150 : 110, L = 24, R = 24, top = dual ? 62 : 34, axisY = H - 28;
+    const pw = W - L - R;
+    const X = (v) => L + ((Math.max(range[0], Math.min(range[1], v)) - range[0]) / (range[1] - range[0])) * pw;
+    let s = '<svg class="bar-svg" viewBox="0 0 ' + W + " " + H + '">';
+    s += '<text x="' + L + '" y="18" font-size="15" font-weight="700" fill="#0f172a">' + title + "</text>";
+    s += '<rect x="' + X(target[0]) + '" y="' + (top - 6) + '" width="' + (X(target[1]) - X(target[0])) + '" height="' + (axisY - top + 6) + '" fill="rgba(0,255,0,0.13)"/>';
+    s += '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + axisY + '" y2="' + axisY + '" stroke="#94a3b8"/>';
+    const step = (range[1] - range[0]) / (dual ? 8 : 6);
+    for (let v = range[0]; v <= range[1] + 1e-9; v += step) {
+      const x = X(v);
+      s += '<line x1="' + x + '" x2="' + x + '" y1="' + axisY + '" y2="' + (axisY + 5) + '" stroke="#94a3b8"/><text x="' + x + '" y="' + (axisY + 18) + '" text-anchor="middle" font-size="12" fill="#475569">' + +v.toFixed(2) + "</text>";
+      if (dual) s += '<text x="' + x + '" y="' + (top - 12) + '" text-anchor="middle" font-size="11" fill="gray">' + +(v * 4).toFixed(1) + "</text>";
+    }
+    if (dual) s += '<text x="' + (W - R) + '" y="' + 18 + '" text-anchor="end" font-size="12" fill="gray">上軸: 換算値 (mg/dL)</text>';
+    s += '<text x="' + (W - R) + '" y="' + (H - 2) + '" text-anchor="end" font-size="11" fill="#64748b">' + unit + "</text>";
+    const x = X(val), y = axisY - 14;
+    const lab = dual ? "★ " + f(val, 2) + " mmol/L (" + f(val * 4, 2) + " mg/dL)" : "★ " + f(val, 2) + " " + unit;
+    const anchor = x < L + 120 ? "start" : x > W - R - 120 ? "end" : "middle";
+    s += '<circle cx="' + x + '" cy="' + y + '" r="8" fill="' + color + '"/>';
+    s += '<text x="' + x + '" y="' + (y - 13) + '" text-anchor="' + anchor + '" font-size="14" font-weight="700" fill="' + color + '">' + lab + "</text>";
+    return s + "</svg>";
+  }
+
+  function render() {
+    const tca = num("tca"), alb = num("alb"), phos = num("phos"), na = num("na"), cl = num("cl"), tco2 = num("tco2");
+    const corr = alb < 4.0 ? tca + (4.0 - alb) : tca;
+    const simp = 0.125 * tca - 0.02 * alb - 0.01 * phos + 0.21;
+    const det = 0.219 + 0.365 * (tca * 0.25) - 0.0034 * (alb * 10) - 0.0042 * na + 0.0073 * cl + 0.0047 * tco2;
+
+    const blk = (svg, fx) => '<div class="bar-block">' + svg + '<div class="fcode">💡 計算式: ' + fx + "</div></div>";
+    NT.$("bars").innerHTML =
+      blk(bar(tca, [6, 12], [8.4, 9.5], "1.【ベース】 総カルシウム (tCa)", "mg/dL", "blue"), "測定値そのまま（日本JSDT参考基準: 8.4〜9.5 mg/dL）") +
+      blk(bar(corr, [6, 12], [8.4, 9.5], "2.【従来意識】 Payne補正カルシウム (Corrected Ca)", "mg/dL", "orange"), "総Ca + (4.0 - Alb)   ※Alb &lt; 4.0 の時に適用（JSDT目標管理域: 8.4〜9.5 mg/dL）") +
+      blk(bar(simp, [0.8, 1.6], [1.15, 1.29], "3.【変革期モデル】 推定イオン化Ca：簡易式 (リン考慮型)", "mmol/L", "green", true), "(0.125 × 総Ca) - (0.02 × Alb) - (0.01 × リン) + 0.21  （KDIGO正常域: 1.15〜1.29 mmol/L ≒ 約 4.6〜5.2 mg/dL）") +
+      blk(bar(det, [0.8, 1.6], [1.15, 1.29], "4.【精密医療モデル】 推定イオン化Ca：精緻式 (Goldwasser重回帰モデル)", "mmol/L", "purple", true), "0.219 + 0.365 × 総Ca(mmol/L) - 0.0034 × Alb(g/L) - 0.0042 × Na + 0.0073 × Cl + 0.0047 × tCO2 （正常域: 1.15〜1.29 mmol/L ≒ 約 4.6〜5.2 mg/dL）");
+
+    let h = "<ul><li><b>従来のPayne式での判断</b>: 補正Caは <b>" + f(corr, 1) + " mg/dL</b> です。</li>" +
+      "<li><b>精緻モデル（アニオン考慮）での判断</b>: 真の生体活性を持つイオン化Caは <b>" + f(det, 2) + " mmol/L (約 " + f(det * 4, 2) + " mg/dL)</b> と推定されます。</li></ul>";
+    if (det < 1.15 && corr >= 8.4)
+      h += alert("warning", "⚠️ <b>【要注意：Payneの罠（潜在的低Ca）】</b><br><br>補正Caは正常（あるいは高め）に見えますが、高リン血症やアニオン蓄積の影響で、実際のイオン化Caは<b>低カルシウム血症</b>の領域に低下している可能性があります。副甲状腺（CaSR）への刺激が強まり、PTHが上昇しやすい病態です。");
+    else if (det > 1.29 && corr <= 9.5)
+      h += alert("error", "🚨 <b>【要注意：潜在的高Ca血症】</b><br><br>補正Caは上限値以下ですが、生体内では<b>イオン化高カルシウム血症</b>の閾値を超えているリスクがあります。血管石灰化を避けるため、カルシウム含有結着薬やビタミンD製剤の調整を考慮すべき現在地です。");
+    else h += alert("success", "各指標の評価は概ね一致しています。");
+    NT.$("evalBox").innerHTML = h;
+  }
+
+  NT.onInput(render);
+  document.addEventListener("DOMContentLoaded", render);
+})();
+</script>
+</body>
+</html>

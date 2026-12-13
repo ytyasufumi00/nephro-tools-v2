@@ -1,0 +1,339 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CHDF Simulator 信州上田医療センター腎臓内科</title>
+<link rel="stylesheet" href="../assets/common.css">
+<link rel="manifest" href="../manifest.webmanifest">
+<meta name="theme-color" content="#0b1424">
+<link rel="icon" href="../img/icon-192.png">
+<link rel="apple-touch-icon" href="../img/icon-192.png">
+<script src="../assets/common.js"></script>
+<script src="../assets/pwa.js" defer></script>
+<style>
+  #circuit svg { width: 100%; max-width: 620px; display: block; margin: 0 auto; background: #fff; border: 1px solid var(--border); border-radius: 10px; }
+  #circuit text { font-family: "Hiragino Kaku Gothic ProN", "Yu Gothic UI", "Meiryo", sans-serif; }
+  .metrics.four { grid-template-columns: repeat(4, 1fr); }
+  @media (max-width: 700px) { .metrics.four { grid-template-columns: 1fr 1fr; } }
+</style>
+</head>
+<body>
+<header class="topbar">
+  <a class="home" href="../index.html">← ホーム</a>
+  <div class="ttl">🩸 CHDF シミュレーター (研修医教育用)<small>💡流量設定と除去物質％の関係を体感する</small></div>
+</header>
+
+<div class="app">
+  <aside class="side">
+    <button class="side-toggle" type="button"><span>⚙️ 患者情報 / 流量設定</span><span>▲ 閉じる</span></button>
+    <div class="side-body">
+      <h2>1. 患者情報</h2>
+      <div class="fld"><label for="weight">体重 (kg)</label><input id="weight" type="number" min="20" max="150" step="0.5" value="60"></div>
+      <h2>2. 目標除去物質</h2>
+      <div class="fld"><label for="sub">対象物質</label><select id="sub"></select></div>
+      <p class="caption" id="subCap"></p>
+      <p class="caption" id="subNote"></p>
+      <h2>3. 流量設定 (CHDF条件)</h2>
+      <details class="exp" open>
+        <summary>⚙️ 血液浄化条件</summary>
+        <div class="exp-body">
+          <div class="fld"><label for="qb">血流量 QB (mL/min)</label><input id="qb" type="number" min="50" max="300" step="10" value="100"></div>
+          <div class="fld"><label for="qd">透析液流量 QD (mL/h)</label><input id="qd" type="number" min="0" max="2000" step="50" value="600"></div>
+          <div class="fld"><label for="qf">濾液流量 QF (mL/h)</label><input id="qf" type="number" min="0" max="2500" step="50" value="800"></div>
+          <div class="fld"><label for="qs">補充液流量 QS (mL/h)</label><input id="qs" type="number" min="0" max="2000" step="50" value="200"></div>
+          <div id="qsWarn"></div>
+        </div>
+      </details>
+      <details class="exp">
+        <summary>🔧 詳細設定 (上級者向け)</summary>
+        <div class="exp-body">
+          <div class="fld"><label for="ht">ヘマトクリット Ht (%)</label><div class="rng"><input id="ht" type="range" min="10" max="60" step="1" value="30" data-dec="0"><output></output></div>
+            <span class="help">血漿流量(QB×(1-Ht))の算出に使用。CHDFのクリアランスはこの血漿流量で上限が決まる。</span></div>
+          <div class="fld"><span class="lbl">補充液の希釈方式</span>
+            <div class="radios col"><label><input type="radio" name="dil" value="pre" checked>前希釈 (Pre-dilution)</label><label><input type="radio" name="dil" value="post">後希釈 (Post-dilution)</label></div>
+            <span class="help">前希釈はフィルター手前で血液を希釈し凝固を防ぐが、希釈分だけ濾過効率が下がる。後希釈は効率が良いが濾過率(filtration fraction)が高くなり凝固リスクが上がる。</span></div>
+          <hr>
+          <p class="caption">2-コンパートメントPKパラメータ（物質ごとにプリセット。必要に応じ上書き可）</p>
+          <div class="fld"><label for="v1">V1 中心室 (L/kg)</label><input id="v1" type="number" min="0.01" max="2" step="0.01"></div>
+          <div class="fld"><label for="v2">V2 末梢室 (L/kg)</label><input id="v2" type="number" min="0.01" max="2" step="0.01"></div>
+          <div class="fld"><label for="qic">組織間移行クリアランス Q (L/min)</label><input id="qic" type="number" min="0.001" max="1" step="0.01"></div>
+          <div class="fld"><label for="ff">遊離型分率 (1-蛋白結合率)</label><div class="rng"><input id="ff" type="range" min="0" max="1" step="0.01"><output></output></div></div>
+        </div>
+      </details>
+    </div>
+  </aside>
+
+  <main class="main">
+    <h2 style="margin-top:.2em">2. シミュレーション結果</h2>
+    <div id="flowMetrics"></div>
+    <hr>
+    <div class="grid2">
+      <div id="resLeft"></div>
+      <div id="resRight"></div>
+    </div>
+
+    <hr>
+    <h2>🖼️ CHDF回路図と設定流量</h2>
+    <div class="grid2" style="grid-template-columns:1.2fr 1fr">
+      <div id="circuit"></div>
+      <div id="setting"></div>
+    </div>
+
+    <hr>
+    <h2>📊 流量を変えると除去率はどう変わるか</h2>
+    <div class="grid2">
+      <div id="chartQd"></div>
+      <div id="chartQf"></div>
+    </div>
+    <p class="caption">💡 左右のグラフは縦軸(除去率%)のスケールを揃えている。線の傾きそのものを比較すれば、その物質において拡散(QD)と濾過(QF)のどちらがどれだけ効果的かが分かる。</p>
+
+    <hr>
+    <h2>🧬 5物質のふるい係数 比較 (現在の流量設定での参考値)</h2>
+    <div id="compare"></div>
+
+    <hr>
+    <h2>📚 研修医のための解説</h2>
+    <details class="exp" open>
+      <summary>🔬 1. 拡散(QD)と濾過/対流(QF)の違い、分子量の影響</summary>
+      <div class="exp-body">
+        <p><b>イメージ:「拡散はにじみ拡がる力、濾過(対流)は水流に乗って運ばれる力」</b></p>
+        <ul>
+          <li><b>拡散クリアランス</b>: <span class="formula" style="display:inline-block;margin:2px 0">CL<sub>d</sub> = Q<sub>D</sub> × S<sub>d</sub></span><br>
+            透析液との濃度差によって物質が「にじみ拡がる」現象。分子が大きいほど拡散速度が遅くなるため、本シミュレーターでは S<sub>d</sub> ∝ √(MW<sub>尿素</sub>/MW) で近似している。<br>
+            → <b>小分子(尿素・カリウム)では非常に効率が良いが、中分子(バンコマイシン)では効率が大きく落ちる。</b></li>
+          <li><b>濾過(対流)クリアランス</b>: <span class="formula" style="display:inline-block;margin:2px 0">CL<sub>c</sub> = Q<sub>F</sub> × S<sub>c</sub> × (希釈率)</span><br>
+            血漿水ごと膜を押し出す現象。分子は水流に「乗っかるだけ」なので、膜のカットオフ(約3万Da)に近づくまでは分子量による影響が小さい。<br>
+            → <b>中分子(バンコマイシン・ミオグロビン様物質)を狙うなら、QDよりQFを増やす方が効率的。</b></li>
+          <li><b>蛋白結合</b>: 結合した分子は実質的に巨大な蛋白(アルブミン等)と一体化するため、どちらの経路でも通過できない。遊離型分率のみが除去対象になる。</li>
+        </ul>
+        <p>上の比較表で、バンコマイシン(MW 1485, 蛋白結合50%)の <b>Sd が Sc よりかなり低い</b> ことに注目すると、この違いが直感的に理解できる。</p>
+      </div>
+    </details>
+    <details class="exp">
+      <summary>💧 2. 補充液 (前希釈 / 後希釈) が効率に与える影響</summary>
+      <div class="exp-body"><ul>
+        <li><b>前希釈</b>: 補充液をフィルターの手前で血液に混ぜる。血液が薄まり凝固しにくくなる(フィルター寿命が延びる)が、その分<b>血漿中の物質濃度も下がる</b>ため、濾過クリアランスが Q<sub>B,plasma</sub> / (Q<sub>B,plasma</sub> + Q<sub>S</sub>) 倍に低下する(希釈率)。</li>
+        <li><b>後希釈</b>: フィルターを通過した後に補充液を混ぜるため希釈の影響を受けず効率は良いが、フィルター内の血液が濃縮されるぶん濾過率(filtration fraction = QF/血漿流量)が上がりすぎるとフィルター内凝固のリスクが高まる。</li>
+        <li>サイドバーの「希釈方式」を切り替えて、同じQFでも除去率が変化することを確認してみてほしい。</li>
+      </ul></div>
+    </details>
+    <details class="exp">
+      <summary>🩸 3. 血流量(QB)がすべての上限を決める</summary>
+      <div class="exp-body">
+        <p>どれだけQD・QFを上げても、血液(正確には血漿)が運んでくる物質の量を超えて除去することはできない。</p>
+        <div class="formula">CL<sub>total</sub> = min(CL<sub>d</sub> + CL<sub>c</sub>, Q<sub>B</sub> × (1 − Ht))</div>
+        <p>QBを下げた状態でQD・QFだけを増やすシミュレーションをしてみると、ある点から除去率が全く伸びなくなる（上の「実効クリアランス」が血漿流量でキャップされる）のが体感できる。<br><b>「除去量を増やしたいなら、まずQBが十分かを確認する」</b> という臨床上の優先順位がここから導かれる。</p>
+      </div>
+    </details>
+    <details class="exp">
+      <summary>⏳ 4. 2-コンパートメントモデルと「リバウンド」</summary>
+      <div class="exp-body">
+        <p><b>イメージ:「小さなバケツ(V1=血液)」と「巨大な貯水槽(V2=組織)」、そしてそれをつなぐ「パイプ」</b></p>
+        <ul>
+          <li>CHDFが直接吸い出せるのは V1(血液側)にある物質だけ。V2(組織側)にある物質は、V1とV2をつなぐ「パイプ(組織間移行クリアランス Q)」を通って戻ってこないと除去できない。</li>
+          <li><b>パイプが太い(Qが大きい)場合</b>: 尿素窒素のように、V1の濃度が下がるとすぐV2から補充されるため、流量を上げればほぼそのまま除去率も伸びる。</li>
+          <li><b>パイプが細い(Qが小さい)場合</b>: カリウムやバンコマイシンのように、V1だけが先に枯渇してしまい、V2にはまだ大量に残っているのに「血液中の値は下がった」ように見える。CHDFを止めると、V2からゆっくり戻ってきて血中濃度が再上昇する(<b>リバウンド</b>)。</li>
+          <li>これが「カリウムなのに、なぜ流量を上げても思ったほど体内の総カリウムが減らないのか」を説明する最大の理由。<b>膜の通しやすさ(ふるい係数)は尿素と同じくらい良い</b>のに、組織間移行が遅いせいで見かけの効率が悪く見える、という点が研修医にとって混同しやすいポイントである。</li>
+        </ul>
+      </div>
+    </details>
+    <details class="exp">
+      <summary>🧪 5. なぜクレアチンキナーゼ(CK)はほとんど抜けないのか</summary>
+      <div class="exp-body"><p>CK(分子量約86,000)は、標準的な血液濾過膜のカットオフ(約3万Da)を大きく超えているため、拡散・濾過のどちらの経路でもほとんど通過できない（本シミュレーターの計算でも除去率は数%程度に留まる）。横紋筋融解症の患者でCHDFを行っても、<b>それ自体でCKの数値が下がることは期待できない</b>。CHDFが有効なのは、横紋筋融解症に伴う急性腎障害・electrolyte異常(高K血症など)・溢水管理であり、CK自体の管理は補液・原疾患治療(コンパートメント症候群の除外、原因薬剤の中止等)で行う、という整理を意識すると良い。</p></div>
+    </details>
+    <details class="exp" open>
+      <summary>⚠️ 6. 本シミュレーターの簡略化・免責事項 (重要)</summary>
+      <div class="exp-body">
+        <p>本ツールは研修医教育を目的とした<b>概念理解用の簡略化モデル</b>であり、実際の処方設計には使用しない。</p>
+        <ul>
+          <li>ふるい係数(Sd, Sc)は分子量・蛋白結合率から導いた近似値であり、実際の膜性能(添付文書のSC値、fouling・通電時間による劣化等)を反映していない。</li>
+          <li>拡散クリアランスは「Q<sub>D</sub> × S<sub>d</sub>」という、QBがQD・QFに対して十分大きい場合に成立するeffluent-rate近似を用いている。間欠的血液透析(本アプリの「Overdose Simulation」等で使用しているKoAベースの飽和ダイアランス式)とはモデルが異なる点に注意。</li>
+          <li>2-コンパートメントモデルのV1・V2・組織間移行クリアランスは教育用の代表値であり、個々の患者の体格・病態(浮腫、サードスペースへの移行等)による変動は反映していない。</li>
+          <li>クエン酸抗凝固・フィルター内凝固・再循環(recirculation)・カテーテル機能不全など、実臨床で除去効率を左右する要因は考慮していない。</li>
+        </ul>
+      </div>
+    </details>
+  </main>
+</div>
+
+<script>
+(function () {
+  const { num, radio, f, metric, alert, esc } = NT;
+  const SUBS = {
+    "尿素窒素 (BUN)": { mw: 60, ff: 1.0, v1: 0.5, v2: 0.1, qic: 0.3,
+      note: "分子量が小さく蛋白結合もないため、膜はほぼ自由に通過する。組織間移行も速く、ほぼ1コンパートメントのように振る舞う代表例。" },
+    "カリウム (K+)": { mw: 39, ff: 1.0, v1: 0.07, v2: 0.43, qic: 0.012,
+      note: "イオンなので膜は自由に通過する（ふるい係数は尿素と同等）。しかし体内カリウムの大半は細胞内(V2)にあり、Na/K-ATPaseを介した細胞膜輸送でしか移動できないため、組織間移行(再分布)が尿素よりかなり遅い。膜の通しやすさは同じでも、24時間除去率は尿素より明確に低くなる(リバウンドが起きやすい)よう設定している。" },
+    "バンコマイシン (VCM)": { mw: 1485, ff: 0.5, v1: 0.25, v2: 0.65, qic: 0.15,
+      note: "中分子量・蛋白結合約50%。本アプリ内「VCM TDM Simulator」と同一のPKパラメータ(V1=0.25, V2=0.65 L/kg, Q=0.15 L/min)を採用し、ツール間で一貫させている。" },
+    "クレアチンキナーゼ (CK)": { mw: 86000, ff: 1.0, v1: 0.07, v2: 0.03, qic: 0.02,
+      note: "分子量が大きく、標準的な血液濾過膜のカットオフ(約3万Da)を大きく超えるため、ふるい係数はほぼ0。横紋筋融解症の管理でCHDFそのものによるCK低下は期待せず、輸液・原疾患治療を優先する。" },
+    "アシクロビル (ACV)": { mw: 225, ff: 0.85, v1: 0.15, v2: 0.55, qic: 0.2,
+      note: "水溶性の小分子で蛋白結合率は低い。本アプリ内「Overdose Simulation」の腎不全時PKパラメータ(V1=0.15, V2=0.55 L/kg, Q=0.2 L/min)と一貫させている。" },
+  };
+  const MW_REF = 60.0, CUTOFF = 30000.0;
+  const sel = NT.$("sub");
+  Object.keys(SUBS).forEach((k) => sel.add(new Option(k, k)));
+  // 物質ごとにPK上書き値を記憶（Streamlit版の key=f"v1_{substance}" と同じ挙動）
+  const memo = {};
+  let curSub = sel.value;
+  function loadSub() {
+    const s = SUBS[sel.value], m = memo[sel.value] || { v1: s.v1, v2: s.v2, qic: s.qic, ff: s.ff };
+    NT.setVal("v1", m.v1);
+    NT.setVal("v2", m.v2);
+    NT.setVal("qic", m.qic);
+    NT.setVal("ff", m.ff);
+    NT.$("subCap").textContent = "MW " + s.mw.toLocaleString("en-US") + " Da ／ 遊離型分率 " + f(s.ff * 100, 0) + "%";
+    NT.$("subNote").textContent = s.note;
+  }
+  sel.addEventListener("change", () => {
+    memo[curSub] = { v1: NT.$("v1").value, v2: NT.$("v2").value, qic: NT.$("qic").value, ff: NT.$("ff").value };
+    curSub = sel.value;
+    loadSub();
+  });
+  loadSub();
+
+  // ---------- モデル（Python版と同一） ----------
+  const poreFactor = (mw, cutoff = CUTOFF, n = 4) => 1.0 / (1.0 + Math.pow(mw / cutoff, n));
+  function sieving(mw, ff) {
+    const pf = poreFactor(mw);
+    return [ff * Math.min(1.0, Math.sqrt(MW_REF / mw)) * pf, ff * pf];
+  }
+  function clearance(qb, qd, qf, qs, ht, sd, sc, dil) {
+    const qbl = qb / 1000, qdl = qd / 1000 / 60, qfl = qf / 1000 / 60, qsl = qs / 1000 / 60;
+    const qbp = qbl * (1 - ht / 100);
+    const df = dil === "pre" ? (qbp + qsl > 0 ? qbp / (qbp + qsl) : 1.0) : 1.0;
+    const cld = qdl * sd, clc = qfl * sc * df, raw = cld + clc;
+    return { qbp, df, cld, clc, raw, total: qbp > 0 ? Math.min(raw, qbp) : 0, capped: raw > qbp + 1e-9 };
+  }
+  function removalPct(weight, v1k, v2k, qic, cl, hours = 24.0, dt = 1.0) {
+    const v1 = v1k * weight, v2 = v2k * weight, k12 = qic / v1, k21 = qic / v2;
+    let a1 = v1, a2 = v2;
+    const t0 = a1 + a2, steps = Math.trunc((hours * 60) / dt);
+    for (let i = 0; i < steps; i++) {
+      const tr = (k12 * a1 - k21 * a2) * dt;
+      const rm = cl * (a1 / v1) * dt;
+      a1 = a1 - tr - rm;
+      a2 = a2 + tr;
+      if (a1 < 0) a1 = 0;
+      if (a2 < 0) a2 = 0;
+    }
+    return ((t0 - (a1 + a2)) / t0) * 100;
+  }
+
+  // ---------- 回路図（SVG） ----------
+  function circuit(qb, qd, qf, qs, dil) {
+    const S = 60, X = (x) => x * S, Y = (y) => (9.0 - y) * S;
+    // 希釈方式ごとに使う範囲だけを表示（前希釈は上側、後希釈は下側に補充液がある）
+    const [vx, vy, vw, vh] = dil === "pre" ? [0.15, -0.45, 10.7, 9.45] : [0.15, -2.75, 10.7, 9.95];
+    const arrowDefs = [["red", "#c1121f"], ["green", "#2d6a4f"], ["blue", "#1d4e89"], ["gray", "#6c757d"]]
+      .map(([id, c]) => '<marker id="ah-' + id + '" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="' + c + '"/></marker>').join("");
+    const box = (x, y, w, h, fc, ec) => '<rect x="' + X(x) + '" y="' + Y(y + h) + '" width="' + w * S + '" height="' + h * S + '" rx="10" fill="' + fc + '" stroke="' + ec + '" stroke-width="2.5"/>';
+    const txt = (x, y, t, size, opts = "") => '<text x="' + X(x) + '" y="' + Y(y) + '" text-anchor="middle" dominant-baseline="middle" font-size="' + size + '" ' + opts + ">" + t + "</text>";
+    const arrow = (x0, y0, x1, y1, id, c, w, dash) => '<line x1="' + X(x0) + '" y1="' + Y(y0) + '" x2="' + X(x1) + '" y2="' + Y(y1) + '" stroke="' + c + '" stroke-width="' + w + '"' + (dash ? ' stroke-dasharray="9 6"' : "") + ' marker-end="url(#ah-' + id + ')"/>';
+    const label2 = (x, y, l1, l2, c) => '<text x="' + X(x) + '" text-anchor="middle" font-size="17" font-weight="700" fill="' + c + '"><tspan x="' + X(x) + '" y="' + Y(y + 0.36) + '">' + l1 + '</tspan><tspan x="' + X(x) + '" y="' + Y(y) + '">' + l2 + "</tspan></text>";
+    let s = '<svg viewBox="' + X(vx) + " " + Y(vy + vh) + " " + vw * S + " " + vh * S + '"><defs>' + arrowDefs + "</defs>";
+    s += box(0.3, 3.2, 1.8, 2.2, "#bcd6f0", "#2266aa") + txt(1.2, 4.3, "患者", 24, 'font-weight="700"');
+    s += '<circle cx="' + X(3.6) + '" cy="' + Y(5.3) + '" r="' + 0.35 * S + '" fill="#f3c623" stroke="#a67c00" stroke-width="2.5"/>' + txt(3.6, 5.3, "P", 20, 'font-weight="700"');
+    s += box(6.0, 1.6, 1.2, 4.6, "#e4ebf2", "#555555");
+    s += '<text text-anchor="middle" font-size="16"><tspan x="' + X(6.6) + '" y="' + Y(4.05) + '">ヘモ</tspan><tspan x="' + X(6.6) + '" y="' + Y(3.7) + '">フィルター</tspan></text>';
+    s += box(8.6, 5.0, 2.0, 1.4, "#e6e6e6", "#777777") + txt(9.6, 5.7, "排液バッグ", 16, 'font-weight="700"');
+    // 血液回路
+    s += arrow(2.1, 5.0, 3.25, 5.23, "red", "#c1121f", 4);
+    s += arrow(3.95, 5.45, 6.0, 6.0, "red", "#c1121f", 4);
+    s += label2(4.6, 4.45, "QB", f(qb, 0) + " mL/min", "#c1121f");
+    s += arrow(6.0, 2.0, 2.1, 3.6, "red", "#c1121f", 4);
+    // 補充液
+    const pre = dil === "pre";
+    const [bx, by] = pre ? [4.6, 7.3] : [4.6, -1.6];
+    const join = pre ? [4.9, 5.68] : [4.9, 2.45];
+    const lab = pre ? [6.35, 7.75] : [6.35, -1.25];
+    s += box(bx, by, 1.4, 0.8, "#d8f3dc", "#2d6a4f") + txt(bx + 0.7, by + 0.4, "補充液", 16, 'font-weight="700"');
+    s += arrow(4.9, pre ? by : by + 0.8, join[0], join[1], "green", "#2d6a4f", 3.5, true);
+    s += '<text font-size="17" font-weight="700" fill="#2d6a4f"><tspan x="' + X(lab[0]) + '" y="' + Y(lab[1] + 0.36) + '">補充液 QS</tspan><tspan x="' + X(lab[0]) + '" y="' + Y(lab[1]) + '">' + f(qs, 0) + " mL/h</tspan></text>";
+    s += '<text x="' + X(bx - 0.1) + '" y="' + Y(pre ? 8.55 : -2.35) + '" font-size="14" fill="#2d6a4f">' + (pre ? "前希釈 (フィルター手前で合流)" : "後希釈 (フィルター通過後に合流)") + "</text>";
+    // 透析液・濾液
+    s += arrow(8.3, 0.7, 7.0, 2.1, "blue", "#1d4e89", 3.5);
+    s += label2(8.8, 0.05, "透析液 QD", f(qd, 0) + " mL/h", "#1d4e89");
+    s += arrow(7.25, 5.6, 8.55, 5.6, "gray", "#6c757d", 3.5);
+    s += label2(7.9, 6.75, "濾液 QF", f(qf, 0) + " mL/h", "#6c757d");
+    return s + "</svg>";
+  }
+
+  function render() {
+    const name = sel.value, sub = SUBS[name];
+    const weight = num("weight"), qb = num("qb"), qd = num("qd"), qf = num("qf"), qs = num("qs");
+    const ht = num("ht"), dil = radio("dil"), v1 = num("v1"), v2 = num("v2"), qic = num("qic"), ff = num("ff");
+    NT.$("qsWarn").innerHTML = qs > qf ? alert("warning", "⚠️ 補充液(QS)が濾液(QF)を上回っています。通常は QS ≤ QF で設定します。") : "";
+
+    const [sd, sc] = sieving(sub.mw, ff);
+    const cl = clearance(qb, qd, qf, qs, ht, sd, sc, dil);
+    const pct = removalPct(weight, v1, v2, qic, cl.total);
+
+    NT.$("flowMetrics").innerHTML = '<div class="metrics four">' +
+      metric("🔴 血流量 QB", f(qb, 0) + " mL/min") + metric("🔵 透析液流量 QD", f(qd, 0) + " mL/h") +
+      metric("⚪ 濾液流量 QF", f(qf, 0) + " mL/h") + metric("🟢 補充液流量 QS", f(qs, 0) + " mL/h") + "</div>";
+    NT.$("resLeft").innerHTML = metric("🎯 " + esc(name) + " の24時間除去率", f(pct, 1) + " %") +
+      '<p class="caption">体内に今ある総量のうち、24時間このCHDF条件を維持した場合に除去される割合(産生・摂取は考慮しない)。</p>' +
+      (cl.capped ? alert("warning", "⚠️ 拡散・濾過の合計クリアランスが血漿流量(QB×(1-Ht))の上限に達しています。これ以上 QD・QF を増やしても除去率は伸びません。QBを増やす必要があります。") : "");
+    const p6 = (v) => f(v * 1000, 2).padStart(6);
+    NT.$("resRight").innerHTML = '<p class="caption">内訳 (クリアランス, mL/min)</p><pre class="code">' +
+      "拡散クリアランス  (QD×Sd)        : " + p6(cl.cld) + "\n" +
+      "濾過クリアランス  (QF×Sc×希釈率) : " + p6(cl.clc) + "\n" +
+      "合計(上限適用前)                  : " + p6(cl.raw) + "\n" +
+      "血漿流量上限 QB×(1-Ht)            : " + p6(cl.qbp) + "\n" +
+      "--------------------------------------------\n" +
+      "実効クリアランス CL_total         : " + p6(cl.total) + "\n" +
+      "Sd=" + f(sd, 3) + " / Sc=" + f(sc, 3) + " / 希釈率=" + f(cl.df, 3) + "</pre>";
+
+    NT.$("circuit").innerHTML = circuit(qb, qd, qf, qs, dil);
+    const effDose = weight > 0 ? (qd + qf) / weight : 0;
+    NT.$("setting").innerHTML = "<h4>⚙️ 現在の設定</h4>" +
+      '<div class="kv" style="font-size:.95em"><b>対象物質:</b> ' + esc(name) + "<br><b>希釈方式:</b> " + (dil === "pre" ? "前希釈 (Pre-dilution)" : "後希釈 (Post-dilution)") +
+      "<br><b>Ht:</b> " + f(ht, 0) + "%<br><b>体重:</b> " + f(weight, 0) + " kg<hr><b>QB:</b> " + f(qb, 0) + " mL/min<br><b>QD:</b> " + f(qd, 0) + " mL/h<br><b>QF:</b> " + f(qf, 0) +
+      " mL/h<br><b>QS:</b> " + f(qs, 0) + ' mL/h<hr><b>24時間除去率:</b> <span style="font-size:1.3em;color:#c1121f"><b>' + f(pct, 1) + "%</b></span></div>" +
+      '<p class="caption">💡 排液量(QD+QF) ÷ 体重 = ' + f(effDose, 1) + " mL/kg/h (KDIGO等で目安とされる20~25 mL/kg/hと比較する習慣をつけると良い)</p>";
+
+    // ---- 感度チャート ----
+    const n = 21, qdR = [], qfR = [], pQd = [], pQf = [];
+    for (let i = 0; i < n; i++) {
+      const a = (1500 * i) / (n - 1), b = (2000 * i) / (n - 1);
+      qdR.push(a);
+      qfR.push(b);
+      pQd.push(removalPct(weight, v1, v2, qic, clearance(qb, a, qf, qs, ht, sd, sc, dil).total, 24, 2.0));
+      pQf.push(removalPct(weight, v1, v2, qic, clearance(qb, qd, b, qs, ht, sd, sc, dil).total, 24, 2.0));
+    }
+    const all = pQd.concat(pQf, [pct]);
+    const ymin = Math.min(...all), ymax = Math.max(...all);
+    const pad = ymax > ymin ? (ymax - ymin) * 0.1 : 1.0;
+    const yr = [Math.max(0, ymin - pad), ymax + pad];
+    const common = { height: 380, yLabel: "24時間除去率 (%)", yRange: yr, legend: false, yFmt: (v) => +v.toFixed(1) + "" };
+    NT.chart(NT.$("chartQd"), Object.assign({}, common, {
+      title: "QD (透析液流量) を変化させた場合", xLabel: "QD (mL/h)", hoverX: (v) => "QD " + Math.round(v) + " mL/h",
+      series: [{ x: qdR, y: pQd, name: "除去率", color: "#1d4e89", width: 3, hoverFmt: (v) => v.toFixed(1) + " %" },
+        { x: [qd], y: [pct], name: "現在の設定", type: "points", symbol: "x", color: "#c1121f", size: 12, hoverFmt: (v) => v.toFixed(1) + " %" }],
+    }));
+    NT.chart(NT.$("chartQf"), Object.assign({}, common, {
+      title: "QF (濾液流量) を変化させた場合", xLabel: "QF (mL/h)", hoverX: (v) => "QF " + Math.round(v) + " mL/h",
+      series: [{ x: qfR, y: pQf, name: "除去率", color: "#6c757d", width: 3, hoverFmt: (v) => v.toFixed(1) + " %" },
+        { x: [qf], y: [pct], name: "現在の設定", type: "points", symbol: "x", color: "#c1121f", size: 12, hoverFmt: (v) => v.toFixed(1) + " %" }],
+    }));
+
+    // ---- 比較表 ----
+    let t = '<div class="tbl-wrap"><table class="tbl"><tr><th>物質</th><th>MW (Da)</th><th>遊離型分率</th><th>Sd (拡散)</th><th>Sc (濾過)</th><th>実効CL (mL/min)</th><th>24時間除去率(%)</th></tr>';
+    for (const [nm, s] of Object.entries(SUBS)) {
+      const [sdi, sci] = sieving(s.mw, s.ff);
+      const ci = clearance(qb, qd, qf, qs, ht, sdi, sci, dil);
+      const pi = removalPct(weight, s.v1, s.v2, s.qic, ci.total, 24, 2.0);
+      t += "<tr" + (nm === name ? ' class="hl"' : "") + "><td>" + esc(nm) + "</td><td>" + s.mw + "</td><td>" + f(s.ff * 100, 0) + "%</td><td>" + f(sdi, 3) + "</td><td>" + f(sci, 3) + "</td><td>" + f(ci.total * 1000, 2) + "</td><td>" + f(pi, 1) + "</td></tr>";
+    }
+    NT.$("compare").innerHTML = t + "</table></div>";
+  }
+
+  NT.onInput(render);
+  document.addEventListener("DOMContentLoaded", render);
+})();
+</script>
+</body>
+</html>

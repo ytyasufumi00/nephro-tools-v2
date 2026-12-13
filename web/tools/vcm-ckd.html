@@ -1,0 +1,379 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>VCM CKD Sim — VCM 投与設計 (成人/小児 対応版)</title>
+<link rel="stylesheet" href="../assets/common.css">
+<link rel="manifest" href="../manifest.webmanifest">
+<meta name="theme-color" content="#0b1424">
+<link rel="icon" href="../img/icon-192.png">
+<link rel="apple-touch-icon" href="../img/icon-192.png">
+<script src="../assets/common.js"></script>
+<script src="../assets/pwa.js" defer></script>
+<style>
+  .dose-row { margin-bottom: 8px; }
+  .dose-row .lbl { font-size: .85rem; font-weight: 700; margin-bottom: 2px; display: block; }
+  .tdm-grid { display: grid; grid-template-columns: 1.5fr 2.5fr; gap: 18px; }
+  @media (max-width: 760px) { .tdm-grid { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<header class="topbar">
+  <a class="home" href="../index.html">← ホーム</a>
+  <div class="ttl">💊 VCM 投与設計 (成人/小児 対応版)<small>保存期CKD・腎機能低下例 — AUC24／トラフ評価</small></div>
+</header>
+
+<div class="app">
+  <aside class="side">
+    <button class="side-toggle" type="button"><span>⚙️ 患者情報 / 投与スケジュール</span><span>▲ 閉じる</span></button>
+    <div class="side-body">
+      <h2>1. 患者情報</h2>
+      <div class="fld"><label for="weight">体重 (kg)</label><input id="weight" class="pt" type="number" min="1" max="150" step="0.1" value="60"></div>
+      <div class="fld"><label for="height">身長 (cm) [任意 / 小児は必須]</label><input id="height" class="pt" type="number" min="0" max="250" step="1" value="0">
+        <span class="help">入力するとDuBois式で体表面積(BSA)を計算します。小児モードでは必須です。</span></div>
+      <div id="bsaInfo"></div>
+      <div class="fld"><span class="lbl">腎機能入力方法</span>
+        <div class="radios col">
+          <label><input type="radio" class="pt" name="mode" value="adult" checked>年齢・性別・体重・Creから計算 (成人)</label>
+          <label><input type="radio" class="pt" name="mode" value="peds">身長・Creから計算 (小児: Schwartz式)</label>
+          <label><input type="radio" class="pt" name="mode" value="egfr">eGFRを直接入力 (要BSA補正)</label>
+        </div></div>
+      <div id="modeAdult">
+        <div class="fld"><label for="age">年齢</label><input id="age" class="pt" type="number" min="18" max="100" step="1" value="70"></div>
+        <div class="fld"><span class="lbl">性別</span>
+          <div class="radios"><label><input type="radio" class="pt" name="sex" value="男性" checked>男性</label><label><input type="radio" class="pt" name="sex" value="女性">女性</label></div></div>
+        <div class="fld"><label for="cr">Cr (mg/dL)</label><input id="cr" class="pt" type="number" min="0.3" max="15" step="0.1" value="1.2"></div>
+      </div>
+      <div id="modePeds" hidden>
+        <div class="alert warning" style="font-size:.85rem">⚠️ <b>注意:</b> この小児用ロジックは生後1ヶ月以上の小児を想定しています。<b>新生児（日齢28日未満）には適用しないでください。</b></div>
+        <p class="caption">※改訂Schwartz式 (k=0.413) を使用します</p>
+        <div class="fld"><label for="crPeds">Cr (mg/dL)</label><input id="crPeds" class="pt" type="number" min="0.1" max="10" step="0.1" value="0.5"></div>
+      </div>
+      <div id="modeEgfr" hidden>
+        <div class="fld"><label for="egfrIn">eGFR (mL/min/1.73m²)</label><input id="egfrIn" class="pt" type="number" min="0" max="150" step="1" value="45"></div>
+      </div>
+      <div id="renalInfo"></div>
+
+      <hr>
+      <h2>2. 投与スケジュール</h2>
+      <div class="fld"><label for="interval">投与間隔 (時間)</label><input id="interval" type="number" min="6" max="168" step="6" value="24"></div>
+      <div class="fld"><label for="infHr">点滴時間</label><select id="infHr"><option value="1">1.0</option><option value="2">2.0</option></select></div>
+      <h4>💉 投与量入力 (連動)</h4>
+      <p class="caption">※患者情報を変更すると推奨量が自動入力されます。「－」「＋」はそれ以降の回にも連動します。</p>
+      <div id="doseRows"></div>
+
+      <details class="exp">
+        <summary>詳細PKパラメータ / Vdの目安</summary>
+        <div class="exp-body">
+          <div class="fld"><label for="vd">分布容積 Vd (L/kg)</label><div class="rng"><input id="vd" type="range" min="0.4" max="1.5" step="0.05" value="0.7"><output></output></div></div>
+          <div class="fld"><label for="kf">排泄係数補正</label><div class="rng"><input id="kf" type="range" min="0.5" max="1.5" step="0.1" value="1.0"><output></output></div></div>
+          <hr>
+          <p><b>💧 分布容積(Vd) 設定の目安</b><br>VCMは水溶性のため、体水分量（特に細胞外液）の影響を強く受けます。患者の体組成や水分バランスに合わせて手動で調整してください。</p>
+          <ul style="font-size:.88rem">
+            <li><b>👶 乳児 (1歳未満): <code>0.7 ～ 1.0</code></b> (最大1.2)<br>細胞外液が極めて多いため、Vdが最大になります。</li>
+            <li><b>🧒 幼児・学童: <code>0.6 ～ 0.9</code></b><br>成長に伴い体水分比率が減り、徐々に成人値へ近づきます。</li>
+            <li><b>🧑 成人 (標準): <code>0.4 ～ 0.7</code></b><br>通常は <code>0.7</code> 前後を初期値としてシミュレーションします。</li>
+            <li><b>🧓 高齢者 / 脱水: <code>0.4 ～ 0.6</code></b><br>体水分量・筋肉量の低下によりVdは小さくなる傾向があります。<i>(※ただし、心不全や腎不全による「浮腫」がある場合は逆に大きくなります)</i></li>
+            <li><b>🤰 妊婦 / 敗血症・熱傷: <code>0.8 ～ 1.0</code> (以上)</b><br>妊婦は循環血液量や羊水の増加により、著しくVdが増大します。敗血症性ショック等でサードスペースへ水分が移行している重症患者もVdが大きくなります。</li>
+          </ul>
+          <p><b>⚡ 排泄係数補正 の目安</b><br>CCrから自動計算される標準的な排泄速度(1.0倍)を微調整します。</p>
+          <ul style="font-size:.88rem">
+            <li><b><code>1.0</code> (標準):</b> 通常はここからスタートします。</li>
+            <li><b><code>1.2 ～ 1.5</code> (ARC等):</b> 若年者、外傷、敗血症初期など、過大腎クリアランス(ARC)により予測より早く薬が抜ける場合に大きくします。</li>
+            <li><b><code>0.5 ～ 0.9</code>:</b> 予測より排泄が遅延している（血中濃度が高く出やすい）と想定される場合に小さくします。</li>
+          </ul>
+        </div>
+      </details>
+    </div>
+  </aside>
+
+  <main class="main">
+    <h2 style="margin-top:.2em">🩸 TDM解析 / AUC評価</h2>
+    <div class="radios" style="margin-bottom:10px">
+      <label><input type="radio" name="hasMeas" value="0">シミュレーションのみ</label>
+      <label><input type="radio" name="hasMeas" value="1" checked>TDM実測値あり</label>
+    </div>
+    <div class="tdm-grid">
+      <div>
+        <div id="measBlock">
+          <h4>📝 実測値</h4>
+          <div class="fld"><label for="timing">採血タイミング</label><select id="timing"><option value="trough">投与直前 (トラフ)</option><option value="post" selected>投与終了後 (ピーク等)</option></select></div>
+          <div class="fld"><label for="doseNum">何回目の投与？</label><input id="doseNum" type="number" min="2" max="14" step="1" value="3"></div>
+          <div class="fld" id="hoursAfterFld"><label for="hoursAfter">投与終了から何時間後？</label><input id="hoursAfter" type="number" min="0" step="0.5" value="3.0"></div>
+          <p class="caption" id="sampCap"></p>
+          <div class="fld"><label for="measured">実測値 (µg/mL)</label><input id="measured" type="number" min="0" max="100" step="0.1" value="20.0"></div>
+        </div>
+        <hr>
+        <h4>🎯 目標</h4>
+        <div class="radios" style="margin-bottom:8px">
+          <label><input type="radio" name="tmode" value="auc" checked>AUC24 (推奨)</label>
+          <label><input type="radio" name="tmode" value="trough">トラフ濃度</label>
+        </div>
+        <div class="fld" id="aucFld"><label for="tAuc">目標AUC24</label><div class="rng"><input id="tAuc" type="range" min="400" max="600" step="10" value="450"><output></output></div></div>
+        <div class="fld" id="troughFld" hidden><label for="tTrough">目標トラフ</label><div class="rng"><input id="tTrough" type="range" min="10" max="20" step="0.5" value="15"><output></output></div></div>
+      </div>
+      <div id="analysis"></div>
+    </div>
+
+    <hr>
+    <h2>📈 シミュレーション結果</h2>
+    <div id="chart"></div>
+
+    <hr>
+    <details class="exp" open>
+      <summary>📚 目標トラフ濃度・MIC および 自動推奨ロジックに関する解説</summary>
+      <div class="exp-body">
+        <h3>🎯 目標トラフ濃度 (Target Trough)</h3>
+        <p>VCMの治療目標は <b>AUC/MIC ≥ 400</b> ですが、実臨床ではトラフ濃度が代替指標として用いられます。</p>
+        <div class="tbl-wrap"><table class="tbl">
+          <tr><th>感染症の重症度</th><th>目標トラフ濃度</th><th>備考</th></tr>
+          <tr><td><b>通常・軽症</b></td><td><b>10 - 15 µg/mL</b></td><td>尿路感染症、蜂窩織炎など</td></tr>
+          <tr><td><b>重症・複雑性</b></td><td><b>15 - 20 µg/mL</b></td><td>肺炎、敗血症、心内膜炎、骨髄炎、MRSA感染症</td></tr>
+        </table></div>
+        <hr>
+        <h3>🦠 MIC (最小発育阻止濃度) との兼ね合い</h3>
+        <p><b>AUC/MIC ≥ 400</b> を達成できるかどうかが鍵となります。</p>
+        <ul>
+          <li><b>MIC ≤ 1.0 µg/mL の場合:</b> 通常の目標トラフ (15-20 µg/mL) で十分なAUCが確保できます。</li>
+          <li><b>MIC = 2.0 µg/mL の場合 (重要):</b><ul>
+            <li>理論上、AUC/MIC ≥ 400 を達成するには <b>AUC ≥ 800</b> が必要になります。</li>
+            <li>これを達成しようとすると、トラフ濃度を <b>20 µg/mL 以上</b> に維持しなければならず、<b>腎障害や聴覚障害のリスクが著しく増大</b>します。</li>
+            <li>💡 <b>推奨:</b> VCMの増量で粘るのではなく、<b>リネゾリド (LZD) や ダプトマイシン (DAP)</b> など、他の抗MRSA薬への変更を強く推奨します。</li></ul></li>
+        </ul>
+        <hr>
+        <h3>💡 アプリの自動計算ロジック</h3>
+        <h4>🧑 成人の場合</h4>
+        <ul>
+          <li><b>初回負荷(ローディング):</b> 体重 × 20 mg (上限 2500 mg)</li>
+          <li><b>維持量:</b> 体重 × 15 mg (上限 2000 mg)</li>
+          <li><b>投与間隔:</b> CCr に応じて 12, 24, 48, 72時間 のいずれかを推奨</li>
+        </ul>
+        <h4>👶 小児の場合 (生後1ヶ月以上)</h4>
+        <p>小児は成人と比較して「分布容積（Vd）が大きく、腎排泄（クリアランス）が速い」という特徴があります。詳細PKパラメーターで、分布容積Vd (L/kg)を調整して下さい。乳児であればVd=1.0　小児、学童であれば VD=0.7～0.9</p>
+        <ul>
+          <li><b>基本投与量:</b> 1回 <b>15 mg/kg</b> (上限 1000 mg / 回)</li>
+          <li><b>ローディング:</b> 小児では通常行わず、初回から維持量を用います。</li>
+          <li><b>投与間隔 (CCrベース):</b> 排泄が早いため、正常腎機能では <b>6時間ごと</b> や <b>8時間ごと</b> が基本になります。<ul>
+            <li>CCr ≥ 90: 6時間ごと</li><li>CCr 60 - 89: 8時間ごと</li><li>CCr 30 - 59: 12時間ごと</li><li>CCr &lt; 30: 24時間ごと</li></ul></li>
+          <li><b>注意:</b> 新生児（生後28日未満）は腎機能の成熟過程にあるため、このロジックは適用できません。</li>
+          <li>小児の投与量は細かく調整されることが多いため、アプリ内では 10 mg 単位 で丸めています。</li>
+        </ul>
+      </div>
+    </details>
+  </main>
+</div>
+
+<script>
+(function () {
+  const { num, radio, f, metric, alert } = NT;
+  const N = 14;
+
+  // ---------- 投与量入力 ----------
+  const rows = NT.$("doseRows");
+  for (let i = 0; i < N; i++) {
+    const d = document.createElement("div");
+    d.className = "dose-row";
+    d.innerHTML = '<span class="lbl" id="doseLbl' + i + '"></span><div class="stepper"><button type="button" data-i="' + i + '" data-inc="-10">－</button>' +
+      '<input type="number" id="dose' + i + '" step="10" min="0" value="' + (i === 0 ? 1500 : 1000) + '"><button type="button" data-i="' + i + '" data-inc="10">＋</button></div>';
+    rows.appendChild(d);
+  }
+  rows.addEventListener("click", (e) => {
+    const b = e.target.closest("button[data-i]");
+    if (!b) return;
+    const i = +b.dataset.i;
+    let v = (parseFloat(NT.$("dose" + i).value) || 0) + +b.dataset.inc;
+    if (v < 0) v = 0;
+    for (let k = i; k < N; k++) NT.$("dose" + k).value = v;
+    NT.recalc();
+  });
+
+  const bsaOf = (w, h) => (h > 0 ? 0.007184 * Math.pow(w, 0.425) * Math.pow(h, 0.725) : 0);
+
+  /** 腎機能（シミュレーション用 CCr）を求める */
+  function renal() {
+    const w = num("weight"), h = num("height"), mode = radio("mode"), bsa = bsaOf(w, h);
+    if (mode === "adult") {
+      const a = num("age"), s = radio("sex"), c = num("cr");
+      const v = ((140 - a) * w) / (72 * c);
+      const ccr = s === "女性" ? v * 0.85 : v;
+      const eg = 194 * Math.pow(c, -1.094) * Math.pow(a, -0.287) * (s === "女性" ? 0.739 : 1.0);
+      return { mode, bsa, ccr, info: alert("info", "🧬 <b>CCr:</b> " + f(ccr, 1) + " mL/min<br>(推定eGFR: " + f(eg, 1) + ")") };
+    }
+    if (mode === "peds") {
+      const c = num("crPeds");
+      if (h > 0 && c > 0) {
+        const eg = (0.413 * h) / c, ccr = eg * (bsa / 1.73);
+        return { mode, bsa, ccr, info: alert("info", "🧬 <b>推定eGFR:</b> " + f(eg, 1) + " mL/min/1.73m²<br>🧬 <b>絶対的クリアランス:</b> " + f(ccr, 1) + " mL/min<br>(シミュレーションに使用)") };
+      }
+      return { mode, bsa, ccr: 0, info: alert("error", "⚠️ 身長とCrを入力してください") };
+    }
+    const eg = num("egfrIn");
+    if (h > 0) {
+      const ccr = eg * (bsa / 1.73);
+      return { mode, bsa, ccr, info: alert("info", "🧬 <b>補正eGFR:</b> " + f(ccr, 1) + " mL/min/body<br>(シミュレーションに使用)") };
+    }
+    return { mode, bsa, ccr: eg, info: alert("info", "🧬 入力値 <b>" + f(eg, 1) + "</b> をそのまま腎機能指標として使用<br>(身長を入力するとBSA補正されます)") };
+  }
+
+  /** 患者情報変更時の推奨（Python版 auto_calc_recommendation と同一） */
+  function autoRecommend() {
+    const w = num("weight"), r = renal();
+    let ri, load, maint;
+    if (r.mode === "peds") {
+      ri = r.ccr >= 90 ? 6 : r.ccr >= 60 ? 8 : r.ccr >= 30 ? 12 : 24;
+      let d = NT.pyRound((w * 15.0) / 10) * 10.0;
+      if (d > 1000) d = 1000;
+      load = maint = d;
+    } else {
+      ri = r.ccr > 60 ? 12 : r.ccr >= 40 ? 24 : r.ccr >= 20 ? 48 : 72;
+      load = NT.pyRound((w * 20.0) / 100) * 100;
+      if (load > 2500) load = 2500;
+      maint = NT.pyRound((w * 15.0) / 100) * 100;
+      if (maint > 2000) maint = 2000;
+    }
+    NT.$("interval").value = ri;
+    NT.$("dose0").value = load;
+    for (let k = 1; k < N; k++) NT.$("dose" + k).value = maint;
+  }
+  document.querySelectorAll(".pt").forEach((el) => el.addEventListener("change", () => {
+    const m = radio("mode");
+    NT.$("modeAdult").hidden = m !== "adult";
+    NT.$("modePeds").hidden = m !== "peds";
+    NT.$("modeEgfr").hidden = m !== "egfr";
+    autoRecommend();
+  }));
+
+  // ---------- PK ----------
+  function makeSim(weight, ccr, vdPerKg, factor) {
+    const Vd = vdPerKg * weight;
+    const kel = (0.00083 * ccr + 0.0044) * factor;
+    return { Vd, kel, thalf: kel > 0 ? 0.693 / kel : 999, cl: Vd * kel };
+  }
+  function runSchedule(sim, doses, interval, infH) {
+    const totalH = doses.length * interval + 48;
+    const n = Math.ceil((totalH * 60) / 60);
+    const conc = new Float64Array(n), times = new Float64Array(n);
+    for (let j = 0; j < n; j++) times[j] = j; // 時間
+    const tinf = infH * 60, ke = sim.kel / 60;
+    doses.forEach((d, i) => {
+      if (d <= 0) return;
+      const ts = i * interval, rate = d / tinf;
+      const cpk = (rate / (sim.Vd * ke)) * (1 - Math.exp(-ke * tinf));
+      for (let j = 0; j < n; j++) {
+        const tf = j * 60 - ts * 60;
+        if (tf < 0) continue;
+        conc[j] += tf <= tinf ? (rate / (sim.Vd * ke)) * (1 - Math.exp(-ke * tf)) : cpk * Math.exp(-ke * (tf - tinf));
+      }
+    });
+    return [times, conc];
+  }
+  function fitKel(target, hour, weight, doses, interval, vd, infH) {
+    let lo = 0.001, hi = 0.5;
+    const idx = Math.trunc(hour);
+    for (let k = 0; k < 20; k++) {
+      const mid = (lo + hi) / 2;
+      const s = makeSim(weight, 0, vd, 1.0);
+      s.kel = mid;
+      const [, c] = runSchedule(s, doses, interval, infH);
+      const pred = idx < c.length ? c[idx] : 0;
+      if (pred > target) lo = mid; else hi = mid;
+    }
+    return (lo + hi) / 2;
+  }
+
+  function render() {
+    const weight = num("weight"), h = num("height");
+    const r = renal();
+    NT.$("bsaInfo").innerHTML = h > 0 ? alert("info", "📐 <b>体表面積 (BSA):</b> " + f(r.bsa, 2) + " m²") : "";
+    NT.$("renalInfo").innerHTML = r.info;
+
+    const interval = num("interval"), infH = parseFloat(NT.$("infHr").value);
+    for (let i = 0; i < N; i++) {
+      const th = i * interval, day = Math.floor(th / 24) + 1, hm = Math.trunc(th % 24);
+      NT.$("doseLbl" + i).textContent = i + 1 + "回目: Day " + day + " - " + String(hm).padStart(2, "0") + ":00";
+    }
+    const vd = num("vd"), kf = num("kf");
+    const sim = makeSim(weight, r.ccr, vd, kf);
+    const doses = [];
+    for (let i = 0; i < N; i++) doses.push(parseFloat(NT.$("dose" + i).value) || 0);
+    const [times, base] = runSchedule(sim, doses, interval, infH);
+    const last = doses[N - 1], daily = last * (24 / interval);
+    const auc0 = sim.cl === 0 ? 0 : daily / sim.cl;
+
+    const has = radio("hasMeas") === "1";
+    NT.$("measBlock").hidden = !has;
+    const tmode = radio("tmode");
+    NT.$("aucFld").hidden = tmode !== "auc";
+    NT.$("troughFld").hidden = tmode !== "trough";
+
+    let sampling = 0, measured = 0, doseNum = 3;
+    if (has) {
+      doseNum = num("doseNum");
+      const tsd = (doseNum - 1) * interval;
+      const ha = NT.$("hoursAfter");
+      ha.max = interval;
+      const isTrough = NT.$("timing").value === "trough";
+      NT.$("hoursAfterFld").hidden = isTrough;
+      sampling = isTrough ? tsd : tsd + infH + num("hoursAfter");
+      NT.$("sampCap").textContent = "→ 開始から " + f(sampling, 1) + " 時間後";
+      measured = num("measured");
+    }
+
+    let h2 = "", fitted = null, used = sim, aucCur = auc0, mod = null, newDose = 0;
+    if (has && measured > 0) {
+      h2 += "<h4>📊 解析結果</h4>";
+      const k = fitKel(measured, sampling, weight, doses, interval, vd, infH);
+      const so = makeSim(weight, r.ccr, vd, kf);
+      so.kel = k;
+      so.cl = so.Vd * k;
+      [, fitted] = runSchedule(so, doses, interval, infH);
+      aucCur = daily / so.cl;
+      h2 += '<div class="metrics">' + metric("推定半減期", f(0.693 / k, 1) + " h", "初期予測: " + f(sim.thalf, 1) + " h") + metric("現在のAUC24", f(aucCur, 0)) + "</div>";
+      used = so;
+    } else if (!has) {
+      h2 += '<div class="metrics">' + metric("予測AUC24 (初期設定)", f(aucCur, 0)) + "</div>";
+    }
+    if ((has && measured > 0) || !has) {
+      h2 += "<h4>💡 投与量提案</h4>";
+      let req;
+      if (tmode === "auc") req = num("tAuc") * used.cl;
+      else {
+        const bd = fitted || base, ct = bd[bd.length - 1];
+        req = ct > 0 ? daily * (num("tTrough") / ct) : daily;
+      }
+      newDose = NT.pyRound(req / (24 / interval) / 10) * 10;
+      if (newDose !== last) {
+        h2 += alert("success", "推奨維持量: <b>" + newDose + " mg</b> (間隔 " + interval + "h のまま)");
+        const ml = doses.slice();
+        let st = has ? Math.trunc(doseNum) : 1;
+        if (st >= N) st = N - 1;
+        for (let k = st; k < N; k++) ml[k] = newDose;
+        const sm = makeSim(weight, r.ccr, vd, kf);
+        sm.kel = used.kel;
+        [, mod] = runSchedule(sm, ml, interval, infH);
+      } else h2 += alert("info", "現在の投与量で目標範囲内です。");
+    }
+    NT.$("analysis").innerHTML = h2;
+
+    const xd = Array.from(times, (t) => t / 24);
+    const series = [{ x: xd, y: fitted || base, name: fitted ? "実測からの推定 (Current)" : "入力値から予測 (Predicted)", color: "orange", width: 2 }];
+    if (has && measured > 0) series.push({ x: [sampling / 24], y: [measured], name: "実測値", type: "points", symbol: "x", color: "red", size: 12 });
+    if (mod) series.push({ x: xd, y: mod, name: "修正プラン (" + newDose + "mg)", color: "green", width: 3 });
+    const xt = [];
+    for (let d = 0; d <= Math.trunc(times[times.length - 1] / 24); d++) xt.push({ v: d, t: "Day " + (d + 1) });
+    NT.chart(NT.$("chart"), {
+      title: "Concentration vs Time", height: 450, xLabel: "Days", yLabel: "µg/mL", xTicks: xt,
+      hoverX: (v) => "Day " + (Math.floor(v + 1e-9) + 1) + " " + String(Math.round((v % 1) * 24) % 24).padStart(2, "0") + ":00",
+      yFmt: (v) => +v.toFixed(1) + "",
+      hbands: [{ y0: 10, y1: 20, color: "green", opacity: 0.05, label: "Trough 10-20" }],
+      series,
+    });
+  }
+
+  NT.onInput(render);
+  document.addEventListener("DOMContentLoaded", render);
+})();
+</script>
+</body>
+</html>

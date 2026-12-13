@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CKD Dosing Support — 腎機能別 投与設計サポート</title>
+<link rel="stylesheet" href="../assets/common.css">
+<link rel="manifest" href="../manifest.webmanifest">
+<meta name="theme-color" content="#0b1424">
+<link rel="icon" href="../img/icon-192.png">
+<link rel="apple-touch-icon" href="../img/icon-192.png">
+<script src="../assets/common.js"></script>
+<script src="../assets/pwa.js" defer></script>
+<style>
+  .gauge { width: 100%; max-width: 340px; display: block; margin: 0 auto; }
+  .gauge text { font-family: inherit; }
+  .m3 { display: grid; grid-template-columns: 1fr 1fr 1.5fr; gap: 12px; align-items: center; }
+  @media (max-width: 760px) { .m3 { grid-template-columns: 1fr 1fr; } .m3 > :last-child { grid-column: 1 / -1; } }
+</style>
+</head>
+<body>
+<header class="topbar">
+  <a class="home" href="../index.html">← ホーム</a>
+  <div class="ttl">📉 CKD 腎機能別 投与設計サポート<small>eGFR（日本腎臓学会推算式）／ CCr（Cockcroft-Gault）</small></div>
+</header>
+
+<div class="app">
+  <aside class="side">
+    <button class="side-toggle" type="button"><span>👤 1. 患者基本情報</span><span>▲ 閉じる</span></button>
+    <div class="side-body">
+      <h2>1. 患者基本情報</h2>
+      <div class="fld"><label for="age">年齢 (歳)</label><input id="age" type="number" min="1" step="1" value="70"></div>
+      <div class="fld"><span class="lbl">性別</span>
+        <div class="radios"><label><input type="radio" name="sex" value="男性" checked>男性</label><label><input type="radio" name="sex" value="女性">女性</label></div></div>
+      <div class="fld"><label for="weight">体重 (kg)</label><input id="weight" type="number" min="1" step="1" value="60"></div>
+      <div class="fld"><label for="cr">血清クレアチニン (mg/dL)</label><input id="cr" type="number" min="0.1" step="0.1" value="1.2"></div>
+    </div>
+  </aside>
+
+  <main class="main">
+    <h2 id="stageTitle" style="margin-top:.2em"></h2>
+    <div class="m3">
+      <div id="mEgfr"></div>
+      <div id="mCcr"></div>
+      <div id="gauge"></div>
+    </div>
+
+    <hr>
+    <h2>💊 薬剤別 投与量チェック</h2>
+    <div class="tabs" data-tabs>
+      <button data-tab="t1" class="active">🔍 個別検索・詳細</button>
+      <button data-tab="t2">📋 一覧リスト</button>
+    </div>
+    <section id="t1" class="tab-panel">
+      <div class="fld"><label for="drug">確認したい薬剤を選択してください</label><select id="drug"></select></div>
+      <div id="drugDetail"></div>
+    </section>
+    <section id="t2" class="tab-panel" hidden>
+      <h4>現在のeGFRに基づく全薬剤推奨一覧</h4>
+      <div id="allList"></div>
+    </section>
+
+    <p class="caption">※ 本アプリのデータは一般的な添付文書やガイドラインに基づきますが、患者の個体差（筋肉量、浮腫など）によりCCrと乖離する場合があるため、最終判断は臨床症状やTDM結果を優先してください。</p>
+  </main>
+</div>
+
+<script>
+(function () {
+  const { num, radio, f, metric, alert, esc } = NT;
+  const DB = {
+    "【鎮痛】プレガバリン (リリカ)": [
+      { min: 60, max: 999, dose: "通常量 (150-300mg/日 分2)", note: "腎排泄型" },
+      { min: 30, max: 60, dose: "75-150mg/日 分2", note: "減量開始" },
+      { min: 15, max: 30, dose: "25-75mg/日 分1 or 分2", note: "著明に蓄積する" },
+      { min: 0, max: 15, dose: "25mg/日 週3回 (透析後) or 25mg/日", note: "透析で抜けるため補充考慮" },
+    ],
+    "【胃薬】ファモチジン (ガスター)": [
+      { min: 60, max: 999, dose: "20-40mg/日 分2", note: "通常量" },
+      { min: 30, max: 60, dose: "20mg/日 分2 or 20mg 分1", note: "蓄積すると意識障害のリスク" },
+      { min: 0, max: 30, dose: "10-20mg/日 分1-2 or 隔日", note: "透析患者は20mg/日以下推奨" },
+    ],
+    "【抗菌】レボフロキサシン (クラビット)": [
+      { min: 50, max: 999, dose: "500mg 分1", note: "通常量" },
+      { min: 20, max: 50, dose: "初日500mg → 2日目以降250mg 分1", note: "用量依存性。ピークは保つ" },
+      { min: 0, max: 20, dose: "初日500mg → 3日目以降250mg 隔日(48h毎)", note: "透析患者も同様" },
+    ],
+    "【痛風】フェブキソスタット (フェブリク)": [
+      { min: 30, max: 999, dose: "通常量 (10-60mg)", note: "肝代謝・腎排泄混合" },
+      { min: 0, max: 30, dose: "慎重投与 (上限40mg程度が無難)", note: "重度腎障害でも使用可だがデータ少ない" },
+    ],
+    "【脂質】ロスバスタチン (クレストール)": [
+      { min: 30, max: 999, dose: "2.5mg〜", note: "通常通り" },
+      { min: 0, max: 30, dose: "2.5mgから開始 (増量時は慎重に)", note: "AUC上昇の報告あり" },
+    ],
+    "【降圧】オルメサルタン (オルメテック)": [{ min: 0, max: 999, dose: "通常通り (腎排泄・胆汁排泄)", note: "用量調節不要だが、高K血症に注意" }],
+    "【下剤】酸化マグネシウム": [
+      { min: 30, max: 999, dose: "通常通り", note: "定期的なMg測定推奨" },
+      { min: 0, max: 30, dose: "原則避ける / 少量投与", note: "高Mg血症のリスク大。他剤推奨" },
+    ],
+  };
+  const sel = NT.$("drug");
+  Object.keys(DB).forEach((k) => sel.add(new Option(k, k)));
+  const rec = (name, v) => DB[name].find((r) => r.min <= v && v < r.max) || { dose: "データなし", note: "" };
+
+  function gauge(v) {
+    const W = 300, H = 180, cx = 150, cy = 150, R = 110, w = 34;
+    const ang = (x) => Math.PI * (1 - Math.max(0, Math.min(120, x)) / 120);
+    const pt = (a, r) => [cx + r * Math.cos(a), cy - r * Math.sin(a)];
+    const arc = (a0, a1, col) => {
+      const [x0, y0] = pt(a0, R), [x1, y1] = pt(a1, R), [x2, y2] = pt(a1, R - w), [x3, y3] = pt(a0, R - w);
+      return '<path d="M' + x0 + " " + y0 + " A" + R + " " + R + " 0 0 1 " + x1 + " " + y1 + " L" + x2 + " " + y2 + " A" + (R - w) + " " + (R - w) + " 0 0 0 " + x3 + " " + y3 + 'Z" fill="' + col + '" stroke="#999" stroke-width=".6"/>';
+    };
+    const steps = [[0, 15, "#ff4b4b"], [15, 30, "#ffa421"], [30, 45, "#ffe156"], [45, 60, "#fcfebb"], [60, 90, "#d2fbd4"], [90, 120, "#21c354"]];
+    let s = '<svg class="gauge" viewBox="0 0 ' + W + " " + H + '"><text x="150" y="16" text-anchor="middle" font-size="14" fill="#334155">eGFR Status</text>';
+    steps.forEach(([a, b, c]) => (s += arc(ang(a), ang(b), c)));
+    [0, 15, 30, 45, 60, 90, 120].forEach((t) => {
+      const [x, y] = pt(ang(t), R + 12);
+      s += '<text x="' + x + '" y="' + (y + 4) + '" text-anchor="middle" font-size="10" fill="#475569">' + t + "</text>";
+    });
+    const [nx, ny] = pt(ang(v), R - 4), [bx, by] = pt(ang(v), R - w + 2);
+    s += '<line x1="' + bx + '" y1="' + by + '" x2="' + nx + '" y2="' + ny + '" stroke="red" stroke-width="4"/>';
+    const [ix, iy] = pt(ang(v), R - w / 2);
+    s += '<line x1="' + cx + '" y1="' + cy + '" x2="' + ix + '" y2="' + iy + '" stroke="#111" stroke-width="3" stroke-linecap="round"/><circle cx="' + cx + '" cy="' + cy + '" r="6" fill="#111"/>';
+    s += '<text x="150" y="' + (cy + 26) + '" text-anchor="middle" font-size="22" font-weight="700" fill="#0f172a">' + f(v, 1) + "</text></svg>";
+    return s;
+  }
+
+  function render() {
+    const age = num("age"), sex = radio("sex"), weight = num("weight"), cr = num("cr");
+    let egfr = 194 * Math.pow(cr, -1.094) * Math.pow(age, -0.287);
+    if (sex === "女性") egfr *= 0.739;
+    let ccr = ((140 - age) * weight) / (72 * cr);
+    if (sex === "女性") ccr *= 0.85;
+    let stage;
+    if (egfr >= 90) stage = "G1"; else if (egfr >= 60) stage = "G2"; else if (egfr >= 45) stage = "G3a";
+    else if (egfr >= 30) stage = "G3b"; else if (egfr >= 15) stage = "G4"; else stage = "G5";
+
+    NT.$("stageTitle").textContent = "📊 腎機能評価: " + stage;
+    NT.$("mEgfr").innerHTML = metric("eGFR (推算糸球体濾過量)", f(egfr, 1), "mL/min/1.73m²");
+    NT.$("mCcr").innerHTML = metric("CCr (Cockcroft-Gault)", f(ccr, 1), "mL/min") + '<p class="caption">実体重を用いて計算。高齢者や低体重者ではeGFRより実態に近い場合があります。</p>';
+    NT.$("gauge").innerHTML = gauge(egfr);
+
+    const name = sel.value, r = rec(name, egfr);
+    let h = alert("info", "<h3 style='margin:.2em 0'>" + esc(name) + "</h3>");
+    h += '<div class="grid-1-2" style="grid-template-columns:2fr 1fr"><div><h4>💡 推奨投与量: <b>' + esc(r.dose) + '</b></h4><p class="caption">臨床メモ: ' + esc(r.note) + "</p></div><div>" + metric("現在のeGFR", f(egfr, 1)) + "</div></div>";
+    h += "<h4>腎機能別 投与量基準</h4>";
+    const rows = DB[name].map((x) => ({ range: x.min + " - " + x.max, x })).sort((a, b) => (a.range < b.range ? 1 : a.range > b.range ? -1 : 0));
+    h += '<div class="tbl-wrap"><table class="tbl"><tr><th>GFR範囲</th><th>投与量</th><th>備考</th></tr>' +
+      rows.map(({ range, x }) => "<tr" + (x.min <= egfr && egfr < x.max ? ' class="hl"' : "") + "><td>" + range + "</td><td>" + esc(x.dose) + "</td><td>" + esc(x.note) + "</td></tr>").join("") + "</table></div>";
+    NT.$("drugDetail").innerHTML = h;
+
+    NT.$("allList").innerHTML = '<div class="tbl-wrap"><table class="tbl"><tr><th>薬剤名</th><th>推奨投与量</th><th>備考</th></tr>' +
+      Object.keys(DB).map((d) => {
+        const rr = rec(d, egfr);
+        return "<tr><td>" + esc(d.includes(" ") ? d.split(" ")[1] : d) + "</td><td>" + esc(rr.dose) + "</td><td>" + esc(rr.note) + "</td></tr>";
+      }).join("") + "</table></div>";
+  }
+
+  NT.onInput(render);
+  document.addEventListener("DOMContentLoaded", render);
+})();
+</script>
+</body>
+</html>

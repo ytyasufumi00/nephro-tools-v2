@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Overdose Sim — 薬物過量投与 透析除去シミュレーター</title>
+<link rel="stylesheet" href="../assets/common.css">
+<link rel="manifest" href="../manifest.webmanifest">
+<meta name="theme-color" content="#0b1424">
+<link rel="icon" href="../img/icon-192.png">
+<link rel="apple-touch-icon" href="../img/icon-192.png">
+<script src="../assets/common.js"></script>
+<script src="../assets/pwa.js" defer></script>
+</head>
+<body>
+<header class="topbar">
+  <a class="home" href="../index.html">← ホーム</a>
+  <div class="ttl">🚑 薬物過量投与 透析除去シミュレーター<small>2-コンパートメントモデル — 信州上田医療センター 腎臓内科</small></div>
+</header>
+
+<div class="app">
+  <aside class="side">
+    <button class="side-toggle" type="button"><span>⚙️ 患者・透析条件 / 薬剤</span><span>▲ 閉じる</span></button>
+    <div class="side-body">
+      <h2>1. 患者・透析条件</h2>
+      <div class="fld"><label for="weight">患者体重 (kg)</label><input id="weight" type="number" min="1" step="1" value="60"></div>
+      <div class="fld"><label for="qb">血流量 Qb (mL/min)</label><div class="rng"><input id="qb" type="range" min="100" max="400" step="10" value="200"><output></output></div></div>
+      <div class="fld"><label for="qd">透析液流量 Qd (mL/min)</label><div class="rng"><input id="qd" type="range" min="50" max="800" step="50" value="500"><output></output></div></div>
+      <div class="fld"><label for="hdHours">透析時間 (時間)</label><div class="rng"><input id="hdHours" type="range" min="1" max="12" step="1" value="4"><output></output></div></div>
+      <div class="fld"><label for="hdStartH">服用から透析開始まで (時間)</label><input id="hdStartH" type="number" min="0" step="0.5" value="2.0"></div>
+
+      <h2>2. 薬剤選択・設定</h2>
+      <div class="fld"><label for="drug">対象薬剤</label>
+        <select id="drug"></select></div>
+      <details class="exp" open>
+        <summary>薬剤パラメータ詳細設定</summary>
+        <div class="exp-body">
+          <div class="fld"><label for="dose">摂取量 (mg)</label><input id="dose" type="number" min="0" step="100" value="10000"></div>
+          <p class="caption" id="drugCap"></p>
+          <div class="fld"><label for="v1">V1 (L/kg) 中心室</label><div class="rng"><input id="v1" type="range" min="0.05" max="2.0" step="0.01" value="0.2"><output></output></div></div>
+          <div class="fld"><label for="v2">V2 (L/kg) 末梢室</label><div class="rng"><input id="v2" type="range" min="0.05" max="10.0" step="0.01" value="0.4"><output></output></div></div>
+          <div class="row2">
+            <div class="fld"><label for="thalf">半減期 (時間)</label><input id="thalf" type="number" min="0" step="0.5" value="15"><span class="help">下の表を参考に設定</span></div>
+            <div class="fld"><label for="koa">KoA (mL/min)</label><input id="koa" type="number" min="0" step="1" value="700"></div>
+          </div>
+          <div class="fld"><label for="qinter">組織間移行クリアランス Q (L/min)</label><div class="rng"><input id="qinter" type="range" min="0.01" max="2.0" step="0.01" value="0.5"><output></output></div>
+            <span class="help">小さいほどリバウンド大</span></div>
+        </div>
+      </details>
+    </div>
+  </aside>
+
+  <main class="main">
+    <h2 id="simTitle" style="margin-top:.2em"></h2>
+    <div class="grid-3-1">
+      <div id="chart"></div>
+      <div id="side"></div>
+    </div>
+
+    <hr>
+    <h2>📚 パラメータ解説と臨床的意義</h2>
+    <div class="tabs" data-tabs>
+      <button data-tab="ex1" class="active">⏱️ 半減期入力ガイド</button>
+      <button data-tab="ex2">📖 用語解説</button>
+    </div>
+    <section id="ex1" class="tab-panel">
+      <h3>腎機能・病態別の消失半減期 (T<sub>1/2</sub>) 目安</h3>
+      <p>患者の状態に合わせて、適切な値を入力してください。</p>
+      <div class="tbl-wrap"><table class="tbl">
+        <tr><th>薬剤</th><th>正常</th><th>腎不全/中毒</th><th>備考</th></tr>
+        <tr><td>アシクロビル</td><td>2.5 時間</td><td><b>20 時間</b></td><td>腎排泄型。腎不全で著明に延長。</td></tr>
+        <tr><td>リチウム</td><td>18~24 時間</td><td><b>40~50+ 時間</b></td><td>腎排泄型。透析後のリバウンドが大。</td></tr>
+        <tr><td>メタノール</td><td>2~3 時間</td><td><b>30~50+ 時間</b></td><td>代謝拮抗薬(ホメピゾール等)使用時は著明に延長。</td></tr>
+        <tr><td>カフェイン</td><td>3~6 時間</td><td><b>10~100 時間</b></td><td>肝代謝。過量服薬による代謝飽和で延長。</td></tr>
+        <tr><td>バルプロ酸</td><td>10~16 時間</td><td><b>~30 時間</b></td><td>肝代謝。中毒域で蛋白結合が外れ、透析効率UP。</td></tr>
+        <tr><td>カルバマゼピン</td><td>10~20 時間</td><td><b>20~40 時間</b></td><td>肝代謝。徐放剤による吸収遅延・リバウンドに注意。</td></tr>
+      </table></div>
+      <div class="alert info">💡 <b>Point:</b> アシクロビルやリチウムなど継続投与をしていた場合は、急性腎不全を発症した以降の投薬が蓄積していると考え、急性腎不全を発症したと想定される日時からの総投与量を目安に入力して下さい</div>
+    </section>
+    <section id="ex2" class="tab-panel" hidden>
+      <details class="exp">
+        <summary>1. 分布容積 V1 (中心室) と V2 (末梢室)</summary>
+        <div class="exp-body">
+          <p><b>イメージ: 「小さなバケツ(V1)」と「巨大な貯水槽(V2)」</b></p>
+          <ul>
+            <li><b>V<sub>1</sub> (Central Volume):</b><ul>
+              <li>血液および血流が豊富な臓器（心臓、腎臓、肝臓、脳など）を表します。</li>
+              <li>透析用カテーテルはこの「バケツ」に繋がっているため、<b>透析で直接薬を除去できるのはこの V<sub>1</sub> にある薬だけ</b>です。</li></ul></li>
+            <li><b>V<sub>2</sub> (Peripheral Volume):</b><ul>
+              <li>筋肉、脂肪、皮膚、細胞内など、血流が比較的少ない、または薬物が取り込まれやすい組織です。</li>
+              <li>ここにある薬は、一度 V<sub>1</sub> に戻ってこないと除去できません。</li></ul></li>
+            <li><b>臨床的意義:</b><ul>
+              <li>V<sub>2</sub> が大きい（脂溶性が高い、組織結合性が強い）薬物は、透析開始直後に血中濃度(C<sub>1</sub>)が急激に下がりますが、体内の総量はあまり減っていないことがあります（見かけの除去）。</li></ul></li>
+          </ul>
+        </div>
+      </details>
+      <details class="exp" open>
+        <summary>2. 組織間移行クリアランス Q (Inter-compartmental Clearance)</summary>
+        <div class="exp-body">
+          <p><b>イメージ: 「V1とV2をつなぐパイプの太さ」</b></p>
+          <ul>
+            <li><b>定義:</b> 単位時間あたりに、血液(V<sub>1</sub>)と組織(V<sub>2</sub>)の間を行き来できる血液量に相当します。</li>
+            <li><b>Qが大きい場合 (&gt; 0.5 L/min):</b><ul><li>パイプが太い。透析で血中濃度が下がると、組織から速やかに薬が補充されます。</li><li>結果、全身から効率よく薬が抜けます（メタノールなど）。</li></ul></li>
+            <li><b>Qが小さい場合 (&lt; 0.2 L/min):</b><ul><li>パイプが細い。組織からの移動が追いつかず、透析中は血中濃度だけが急激に下がります（不均衡）。</li><li>透析を止めると、組織に残っていた薬がゆっくり戻ってきて、血中濃度が再上昇します（<b>リバウンド</b>）。</li><li><b>代表例:</b> リチウム、ジゴキシンなど。</li></ul></li>
+          </ul>
+        </div>
+      </details>
+      <details class="exp">
+        <summary>3. KoA (総括物質移動係数)</summary>
+        <div class="exp-body">
+          <p><b>イメージ: 「ふるいの目の粗さと面積」</b></p>
+          <ul>
+            <li><b>定義:</b> その透析器（ダイアライザ）が、特定の物質をどれだけ通しやすいかを表す物理的な能力値です。</li>
+            <li><b>数値の意味:</b><ul>
+              <li><b>KoA &gt; 800 (超高効率):</b> メタノール、リチウム、尿素など。血流さえあれば制限なく抜けるレベル。血流量(Q<sub>B</sub>)を上げれば上げるほど除去量が増えます。</li>
+              <li><b>KoA 500-700 (高効率):</b> カフェイン、アシクロビルなど。十分に除去可能です。</li>
+              <li><b>KoA &lt; 300:</b> 分子量が大きい（バンコマイシン等）か、膜への吸着などが関与する場合。</li></ul></li>
+            <li><b>注意点:</b> どんなにKoAが高くても、<b>蛋白結合している薬物は「網」を通れません</b>。このシミュレーターでは「遊離型（Free fraction）」が除去される前提でKoAを設定しています。</li>
+          </ul>
+        </div>
+      </details>
+      <details class="exp">
+        <summary>4. リバウンド発生のメカニズム</summary>
+        <div class="exp-body"><ol>
+          <li>透析により V<sub>1</sub>（血液）の濃度だけが急激に下がる。</li>
+          <li>V<sub>2</sub>（組織）は高濃度のまま取り残される。</li>
+          <li>透析終了後、V<sub>2</sub> → V<sub>1</sub> への移動だけが続き、血中濃度が再上昇する。</li>
+        </ol></div>
+      </details>
+    </section>
+  </main>
+</div>
+
+<script>
+(function () {
+  const { num, f, metric, alert } = NT;
+  const PARAMS = {
+    "カフェイン": { V1: 0.2, V2: 0.4, Q: 0.5, T: 15.0, KoA: 700, dose: 10000, th: { "Toxic (>80)": 80, "Fatal (>100)": 100 }, unit: "µg/mL" },
+    "アシクロビル": { V1: 0.15, V2: 0.55, Q: 0.2, T: 20.0, KoA: 600, dose: 5000, th: { "Neurotoxicity (>50)": 50 }, unit: "µg/mL" },
+    "カルバマゼピン": { V1: 0.3, V2: 0.8, Q: 0.25, T: 24.0, KoA: 450, dose: 8000, th: { "Toxic (>20)": 20, "Severe (>40)": 40 }, unit: "µg/mL" },
+    "バルプロ酸": { V1: 0.15, V2: 0.25, Q: 0.3, T: 20.0, KoA: 650, dose: 25000, th: { "Toxic (>100)": 100, "Severe/HD Indication (>850)": 850 }, unit: "µg/mL" },
+    "メタノール": { V1: 0.6, V2: 0.1, Q: 0.8, T: 40.0, KoA: 900, dose: 30000, th: { "Toxic (>200)": 200, "HD Indication (>500)": 500 }, unit: "mg/L" },
+    "リチウム": { V1: 0.3, V2: 0.6, Q: 0.15, T: 40.0, KoA: 850, dose: 8000, th: { "Toxic (>1.5)": 1.5, "Severe (>2.5)": 2.5 }, unit: "mEq/L" },
+    "エチゾラム (対象外、教育用)": { V1: 0.3, V2: 10.0, Q: 0.3, T: 6.0, KoA: 20, dose: 10, th: {}, unit: "µg/mL" },
+    "ジゴキシン (対象外、教育用)": { V1: 0.5, V2: 2.5, Q: 0.6, T: 48.0, KoA: 300, dose: 1, th: { "Toxic (>2ng/mL)": 0.002 }, unit: "µg/mL" },
+    "カスタム (自由設定)": { V1: 0.2, V2: 0.4, Q: 0.3, T: 12.0, KoA: 500, dose: 5000, th: {}, unit: "µg/mL" },
+  };
+  const sel = NT.$("drug");
+  Object.keys(PARAMS).forEach((k) => sel.add(new Option(k, k)));
+  function applyDefaults() {
+    const p = PARAMS[sel.value];
+    NT.setVal("dose", p.dose);
+    NT.setVal("v1", p.V1);
+    NT.setVal("v2", p.V2);
+    NT.setVal("thalf", p.T);
+    NT.setVal("koa", p.KoA);
+    NT.setVal("qinter", p.Q);
+    NT.$("drugCap").textContent = "▼ " + sel.value + " 設定値";
+  }
+  sel.addEventListener("change", applyDefaults);
+
+  // ---- 2-コンパートメントモデル（Python版 DrugSimulation と同一） ----
+  function makeSim(prm, weight) {
+    const V1 = prm.v1 * weight, V2 = prm.v2 * weight;
+    const k12 = prm.q / V1, k21 = prm.q / V2;
+    const tm = prm.thalf * 60;
+    const kel = tm > 0 ? (0.693 * (V1 + V2)) / (tm * V1) : 0;
+    return { V1, V2, k12, k21, kel };
+  }
+  function hdClearance(Qb, Qd, KoA, sc = 1.0) {
+    if (Qb === 0) return 0;
+    const ratio = Qb / Qd;
+    const Z = (KoA / Qb) * (1 - ratio);
+    let cl;
+    if (Math.abs(1 - ratio) < 0.001) cl = Qb * (KoA / (KoA + Qb));
+    else {
+      const e = Math.exp(Z);
+      cl = (Qb * (e - 1)) / (e - ratio);
+    }
+    return cl * sc;
+  }
+  function runScenario(sim, n, A1, A2, hd) {
+    const c1 = new Float64Array(n), c2 = new Float64Array(n);
+    const clv = hd ? hd.cl : 0, hs = hd ? hd.start : -1, he = hd ? hd.start + hd.duration : -1;
+    for (let t = 0; t < n; t++) {
+      c1[t] = A1 / sim.V1;
+      c2[t] = A2 / sim.V2;
+      const cur = hd && t >= hs && t < he ? clv : 0.0;
+      const net = sim.k21 * A2 - sim.k12 * A1;
+      const elim = sim.kel * A1;
+      const rem = (A1 / sim.V1) * cur;
+      A1 = A1 + net - elim - rem;
+      A2 = A2 - net;
+      if (A1 < 0) A1 = 0;
+      if (A2 < 0) A2 = 0;
+    }
+    return [c1, c2];
+  }
+
+  function render() {
+    const drug = sel.value, P = PARAMS[drug], unit = P.unit;
+    const weight = num("weight"), qb = num("qb"), qd = num("qd");
+    const hdDur = num("hdHours") * 60;
+    const hdStart = Math.trunc(num("hdStartH") * 60);
+    const prm = { v1: num("v1"), v2: num("v2"), q: num("qinter"), thalf: num("thalf") };
+    const koa = Math.trunc(num("koa"));
+    const sim = makeSim(prm, weight);
+    const total = hdStart + 24 * 60;
+
+    let dose = num("dose");
+    if (drug === "リチウム") dose = dose * (2 / 73.89);
+    let a1 = dose, a2 = 0.0;
+    for (let i = 0; i < hdStart; i++) {
+      const tr = sim.k21 * a2 - sim.k12 * a1;
+      const el = sim.kel * a1;
+      a1 = a1 + tr - el;
+      a2 = a2 - tr;
+      if (a1 < 0) a1 = 0;
+      if (a2 < 0) a2 = 0;
+    }
+    const clL = hdClearance(qb, qd, koa) / 1000.0;
+    const [c1hd, c2hd] = runScenario(sim, total, a1, a2, { start: hdStart, duration: hdDur, cl: clL });
+    const [c1no, c2no] = runScenario(sim, total, a1, a2, null);
+
+    NT.$("simTitle").textContent = "Simulation Result: " + drug + " (24h)";
+    const x = Array.from({ length: total }, (_, i) => i / 60);
+    const hl = Object.entries(P.th).map(([k, v]) => ({ y: v, label: "⚠ " + k, color: "red", opacity: 0.3 }));
+    NT.chart(NT.$("chart"), {
+      height: 400, xLabel: "Time (hours)", yLabel: "Concentration (" + unit + ")",
+      xRange: [0, total / 60], hoverX: (v) => v.toFixed(1) + " h",
+      vbands: [{ x0: hdStart / 60, x1: (hdStart + hdDur) / 60, color: "red", opacity: 0.1 }],
+      hlines: hl,
+      series: [
+        { x, y: c1no, name: "Blood (No HD)", color: "#F2994A", dash: "2 2", width: 2 },
+        { x, y: c2no, name: "Tissue (No HD)", color: "#6FCF97", dash: "2 2", width: 2 },
+        { x, y: c2hd, name: "Tissue (With HD)", color: "#56CCF2", dash: "6 4", width: 2 },
+        { x, y: c1hd, name: "Blood (With HD)", color: "#FF4B4B", width: 2.5 },
+      ],
+    });
+
+    const last = total - 1;
+    let h = "<h3>at " + f(total / 60, 1) + " hours</h3>";
+    h += '<div class="metrics" style="grid-template-columns:1fr">' +
+      metric("Blood (With HD)", f(c1hd[last], 1) + " " + unit) + metric("Blood (No HD)", f(c1no[last], 1) + " " + unit) + "</div>";
+    if (c1no[last] > 0) h += alert("success", "Reduction: " + f((1 - c1hd[last] / c1no[last]) * 100, 1) + "%");
+    h += "<hr>";
+    const endIdx = hdStart + hdDur;
+    if (endIdx < total) {
+      const post = Math.min(endIdx + 60, total - 1);
+      const reb = c1hd[post] - c1hd[endIdx];
+      h += "<h3>Post-HD Rebound</h3>";
+      h += reb > 1.0 ? alert("warning", "Rebound (+1h): +" + f(reb, 1) + " " + unit) : alert("info", "No significant rebound");
+    }
+    h += '<p class="caption">HD クリアランス: ' + f(clL * 1000, 1) + " mL/min</p>";
+    NT.$("side").innerHTML = h;
+  }
+
+  applyDefaults();
+  NT.onInput(render);
+  document.addEventListener("DOMContentLoaded", render);
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,336 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>VCM TDM Sim — バンコマイシン 2週間シミュレーター（透析）</title>
+<link rel="stylesheet" href="../assets/common.css">
+<link rel="manifest" href="../manifest.webmanifest">
+<meta name="theme-color" content="#0b1424">
+<link rel="icon" href="../img/icon-192.png">
+<link rel="apple-touch-icon" href="../img/icon-192.png">
+<script src="../assets/common.js"></script>
+<script src="../assets/pwa.js" defer></script>
+<style>
+  .dose-row { margin-bottom: 8px; }
+  .dose-row .lbl { font-size: .85rem; font-weight: 700; margin-bottom: 2px; display: block; }
+  .tdm-grid { display: grid; grid-template-columns: 2fr 1.5fr 1.5fr; gap: 12px; }
+  @media (max-width: 700px) { .tdm-grid { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<header class="topbar">
+  <a class="home" href="../index.html">← ホーム</a>
+  <div class="ttl">💊 バンコマイシン(VCM) 2週間シミュレーター<small>血液透析患者 — TDM実測値から半減期を逆算</small></div>
+</header>
+
+<div class="app">
+  <aside class="side">
+    <button class="side-toggle" type="button"><span>⚙️ 患者・透析条件 / 投与計画</span><span>▲ 閉じる</span></button>
+    <div class="side-body">
+      <h2>1. 患者・透析条件</h2>
+      <div class="fld"><label for="weight">体重 (kg)</label><input id="weight" type="number" min="30" max="150" step="1" value="60"></div>
+      <div class="fld"><label for="qb">血流量 Qb (mL/min)</label><div class="rng"><input id="qb" type="range" min="150" max="400" step="10" value="200"><output></output></div></div>
+      <div class="fld"><label for="qd">透析液流量 Qd (mL/min)</label><div class="rng"><input id="qd" type="range" min="400" max="600" step="50" value="500"><output></output></div></div>
+      <div class="fld"><label for="hdHours">透析時間 (時間)</label><div class="rng"><input id="hdHours" type="range" min="3" max="5" step="0.5" value="4"><output></output></div></div>
+      <details class="exp">
+        <summary>詳細PKパラメータ</summary>
+        <div class="exp-body">
+          <div class="fld"><label for="v1">V1 (L/kg)</label><div class="rng"><input id="v1" type="range" min="0.1" max="0.5" step="0.01" value="0.25"><output></output></div></div>
+          <div class="fld"><label for="v2">V2 (L/kg)</label><div class="rng"><input id="v2" type="range" min="0.3" max="1.2" step="0.01" value="0.65"><output></output></div></div>
+          <div class="fld"><label for="thalf">非透析時半減期 (h)</label><input id="thalf" type="number" step="5" value="70"></div>
+          <div class="fld"><label for="qinter">組織間移行Q (L/min)</label><input id="qinter" type="number" step="0.01" value="0.15"></div>
+          <div class="fld"><label for="koa">膜KoA</label><input id="koa" type="number" step="1" value="350"></div>
+        </div>
+      </details>
+      <hr>
+      <h3>📅 透析スケジュール</h3>
+      <div class="fld"><label for="pattern">透析パターン</label>
+        <select id="pattern"><option value="MWF">月・水・金</option><option value="TTS">火・木・土</option></select></div>
+      <div class="fld"><label for="startDay">開始曜日 (Day 1)</label><select id="startDay"></select></div>
+      <hr>
+      <h3>投与計画 (50mg調整)</h3>
+      <p class="caption">※患者情報を変更すると推奨量が自動入力されます。<br>「－」「＋」で変更すると、それ以降の回も同じ量に連動します。</p>
+      <div id="doseRows"></div>
+    </div>
+  </aside>
+
+  <main class="main">
+    <h2 style="margin-top:.2em">🩸 実測値 (TDM) の入力</h2>
+    <div class="tdm-grid">
+      <div class="fld"><label for="tdmPoint">測定ポイント</label><select id="tdmPoint"></select></div>
+      <div class="fld"><label for="measured">血中濃度 (µg/mL)</label><input id="measured" type="number" min="0" step="0.1" value="0"></div>
+      <div class="fld"><label for="target">目標値 (µg/mL)</label><input id="target" type="number" step="1" value="15"></div>
+    </div>
+
+    <div id="modSection" hidden>
+      <hr>
+      <h2>💡 投与量変更シミュレーション</h2>
+      <div class="grid-1-2">
+        <div class="fld"><label for="modDose">修正投与量 (mg)</label><input id="modDose" type="number" step="50" value="500"><span class="help" id="modHelp"></span></div>
+        <div id="modInfo"></div>
+      </div>
+    </div>
+
+    <hr>
+    <h2>📈 2週間予測グラフ</h2>
+    <div id="chart"></div>
+    <div id="metrics"></div>
+
+    <hr>
+    <details class="exp" open>
+      <summary>📚 目標トラフとMICに関する解説</summary>
+      <div class="exp-body">
+        <h3>🎯 推奨投与量（初期設定）</h3>
+        <ul>
+          <li><b>初回負荷量:</b> 実体重 × <b>20 mg/kg</b></li>
+          <li><b>維持投与量:</b> 実体重 × <b>10 mg/kg</b> (透析終了ごと)</li>
+        </ul>
+        <p>上記計算式に基づき、体重を入力すると自動的に推奨量がセットされます。</p>
+        <h3>⚠️ MIC = 2.0 µg/mL の場合</h3>
+        <p>VCMで治療目標(AUC/MIC ≥ 400)を達成しようとすると、トラフ濃度を20 µg/mL以上に保つ必要があり、副作用リスクが高まります。<br>他剤（リネゾリド、ダプトマイシンなど）への変更を強く推奨します。</p>
+      </div>
+    </details>
+  </main>
+</div>
+
+<script>
+(function () {
+  const { num, f, metric, alert } = NT;
+  const SLOTS = 6;
+  const WD = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+  const doses = [1000, 500, 500, 500, 500, 500];
+
+  // ---------- 投与量入力（連動ボタン付き） ----------
+  const rows = NT.$("doseRows");
+  for (let i = 0; i < SLOTS; i++) {
+    const d = document.createElement("div");
+    d.className = "dose-row";
+    d.innerHTML = '<span class="lbl" id="doseLbl' + i + '"></span><div class="stepper"><button type="button" data-i="' + i + '" data-inc="-50">－</button>' +
+      '<input type="number" id="dose' + i + '" step="50" min="0" value="' + doses[i] + '"><button type="button" data-i="' + i + '" data-inc="50">＋</button></div>';
+    rows.appendChild(d);
+  }
+  rows.addEventListener("click", (e) => {
+    const b = e.target.closest("button[data-i]");
+    if (!b) return;
+    const i = +b.dataset.i;
+    let v = (parseFloat(NT.$("dose" + i).value) || 0) + +b.dataset.inc;
+    if (v < 0) v = 0;
+    for (let k = i; k < SLOTS; k++) NT.$("dose" + k).value = v;
+    NT.recalc();
+  });
+  // 体重変更時に推奨量を自動入力（初回 20mg/kg 上限2000、維持 10mg/kg 上限1000）
+  NT.$("weight").addEventListener("change", () => {
+    const w = num("weight");
+    let load = NT.pyRound((w * 20.0) / 50) * 50;
+    if (load > 2000) load = 2000;
+    let maint = NT.pyRound((w * 10.0) / 50) * 50;
+    if (maint > 1000) maint = 1000;
+    NT.$("dose0").value = load;
+    for (let k = 1; k < SLOTS; k++) NT.$("dose" + k).value = maint;
+  });
+
+  // ---------- 曜日 ----------
+  function fillStartDays() {
+    const opts = NT.$("pattern").value === "MWF"
+      ? [["月曜日 (Mon)", 0], ["水曜日 (Wed)", 2], ["金曜日 (Fri)", 4]]
+      : [["火曜日 (Tue)", 1], ["木曜日 (Thu)", 3], ["土曜日 (Sat)", 5]];
+    const s = NT.$("startDay");
+    s.innerHTML = "";
+    opts.forEach(([t, v]) => s.add(new Option(t, v)));
+  }
+  NT.$("pattern").addEventListener("change", fillStartDays);
+  fillStartDays();
+
+  function schedule() {
+    const pat = NT.$("pattern").value === "MWF" ? [0, 2, 4] : [1, 3, 5];
+    let cur = +NT.$("startDay").value, cum = 0;
+    const offsets = [], labels = [];
+    for (let i = 0; i < SLOTS; i++) {
+      offsets.push(cum);
+      labels.push("Day " + (cum + 1) + " (" + WD[cur] + ")");
+      const nx = pat.filter((d) => d > cur);
+      let next, gap;
+      if (nx.length) { next = nx[0]; gap = next - cur; }
+      else { next = pat[0]; gap = pat[0] + 7 - cur; }
+      cum += gap;
+      cur = next;
+    }
+    return { offsets, labels, nextOffset: cum, nextLabel: "Day " + (cum + 1) + " (" + WD[cur] + ")" };
+  }
+
+  // ---------- PK モデル（Python版 VCMSimulation と同一） ----------
+  function makeSim(weight, p) {
+    const V1 = p.V1_per_kg * weight, V2 = p.V2_per_kg * weight;
+    const tm = p.T_half_off * 60;
+    const kel = tm > 0 ? (0.693 * (V1 + V2)) / (tm * V1) : 0;
+    return { V1, V2, kel, k12: p.Q / V1, k21: p.Q / V2 };
+  }
+  function hdClearance(Qb, Qd, KoA) {
+    if (Qb === 0) return 0;
+    const ratio = Qb / Qd, Z = (KoA / Qb) * (1 - ratio);
+    let cl;
+    if (Math.abs(1 - ratio) < 0.001) cl = Qb * (KoA / (KoA + Qb));
+    else { const e = Math.exp(Z); cl = (Qb * (e - 1)) / (e - ratio); }
+    return cl / 1000.0;
+  }
+  function runSim(sim, events, totalHours = 336, adj = null) {
+    const n = totalHours * 60;
+    const conc = new Float64Array(n), hd = new Float64Array(n), inf = new Float64Array(n);
+    for (const ev of events) {
+      const s = Math.max(0, Math.trunc(ev.start));
+      const e = Math.min(n, Math.trunc(ev.start + ev.duration));
+      if (ev.type === "hd") for (let i = s; i < e; i++) hd[i] = ev.val;
+      else { const rate = ev.val / ev.duration; for (let i = s; i < e; i++) inf[i] += rate; }
+    }
+    let A1 = 0, A2 = 0;
+    for (let i = 0; i < n; i++) {
+      if (adj && i === adj.idx) {
+        const cc = sim.V1 > 0 ? A1 / sim.V1 : 0;
+        if (cc > 0) { const r = adj.conc / cc; A1 = adj.conc * sim.V1; A2 = A2 * r; }
+        else A1 = adj.conc * sim.V1;
+      }
+      conc[i] = A1 / sim.V1;
+      const tr = sim.k21 * A2 - sim.k12 * A1;
+      const el = sim.kel * A1;
+      const rem = (A1 / sim.V1) * hd[i];
+      A1 = A1 + tr - el - rem + inf[i];
+      A2 = A2 - tr;
+      if (A1 < 0) A1 = 0;
+    }
+    return conc;
+  }
+  function fit(target, idx, params, weight, events) {
+    const best = Object.assign({}, params);
+    const pred = (p) => { const c = runSim(makeSim(weight, p), events); return idx < c.length ? c[idx] : 0; };
+    let lo = 5.0, hi = 1000.0;
+    for (let k = 0; k < 20; k++) {
+      const mid = (lo + hi) / 2;
+      best.T_half_off = mid;
+      if (pred(best) < target) lo = mid; else hi = mid;
+    }
+    const e1 = target > 0 ? Math.abs(pred(best) - target) / target : 0;
+    if (e1 < 0.05) return [best, "T_half_off"];
+    lo = 0.05; hi = 1.0;
+    for (let k = 0; k < 20; k++) {
+      const mid = (lo + hi) / 2;
+      best.V1_per_kg = mid;
+      if (pred(best) < target) hi = mid; else lo = mid;
+    }
+    return [best, "V1_per_kg (Combined)"];
+  }
+
+  let lastSuggest = null, lastTdmKey = "";
+
+  function render() {
+    const weight = num("weight"), qb = num("qb"), qd = num("qd"), hdH = num("hdHours");
+    const init = { V1_per_kg: num("v1"), V2_per_kg: num("v2"), Q: num("qinter"), T_half_off: num("thalf") };
+    const koa = num("koa");
+    const sc = schedule();
+    sc.labels.forEach((l, i) => (NT.$("doseLbl" + i).textContent = l));
+
+    // TDM 測定ポイントの選択肢を更新（選択位置は維持）
+    const tdmSel = NT.$("tdmPoint");
+    const tdmOpts = sc.labels.concat([sc.nextLabel]).map((l) => l + " 透析前");
+    const key = tdmOpts.join("|");
+    if (key !== lastTdmKey) {
+      const prev = tdmSel.selectedIndex >= 0 ? tdmSel.selectedIndex : 1;
+      tdmSel.innerHTML = "";
+      tdmOpts.forEach((t, i) => tdmSel.add(new Option(t, i)));
+      tdmSel.selectedIndex = prev;
+      lastTdmKey = key;
+    }
+
+    const clHd = hdClearance(qb, qd, koa);
+    const hdMin = hdH * 60, infDur = 60, tStart = 9;
+    const build = (dl) => {
+      const evs = [], times = [];
+      sc.offsets.forEach((off, i) => {
+        const t = (tStart + off * 24) * 60;
+        times.push(t);
+        evs.push({ type: "hd", start: t, duration: hdMin, val: clHd });
+        if (i < dl.length && dl[i] > 0) evs.push({ type: "dose", start: t + hdMin, duration: infDur, val: dl[i] });
+      });
+      return [evs, times];
+    };
+    const cur = [];
+    for (let i = 0; i < SLOTS; i++) cur.push(parseFloat(NT.$("dose" + i).value) || 0);
+    const [evCur, hdTimes] = build(cur);
+    hdTimes.push((tStart + sc.nextOffset * 24) * 60);
+    const totalH = (sc.nextOffset + 2) * 24;
+    const base = runSim(makeSim(weight, init), evCur, totalH);
+
+    const measured = num("measured"), target = num("target");
+    const selIdx = tdmSel.selectedIndex;
+    let fitted = null, concFit = null, concMod = null, modDose = 0;
+    const modSec = NT.$("modSection");
+    if (measured > 0) {
+      const tIdx = Math.trunc(hdTimes[selIdx]);
+      [fitted] = fit(measured, tIdx, init, weight, evCur);
+      const adj = { idx: tIdx, conc: measured };
+      concFit = runSim(makeSim(weight, fitted), evCur, totalH, adj);
+
+      const startIdx = Math.min(selIdx, 5);
+      const future = sc.labels.slice(startIdx).map((l) => l.split(" ")[0] + " " + l.split(" ")[1]);
+      const nIdx = Math.min(selIdx + 1, 6);
+      const tsi = Math.trunc(hdTimes[nIdx]);
+      const predNext = tsi < concFit.length ? concFit[tsi] : 0;
+      const planned = cur[Math.min(startIdx, 5)];
+      const suggest = predNext > 0 ? NT.pyRound((planned * (target / predNext)) / 50) * 50 : planned;
+      if (suggest !== lastSuggest) { NT.$("modDose").value = suggest; lastSuggest = suggest; }
+      modDose = parseFloat(NT.$("modDose").value) || 0;
+      NT.$("modHelp").textContent = future.join(", ") + " の投与量が一括変更されます";
+      NT.$("modInfo").innerHTML = future.length
+        ? alert("info", "<b>変更対象:</b> " + future[0] + " 以降<br><br>実測値に基づく推奨は <b>" + f(suggest, 0) + " mg</b> です。")
+        : alert("warning", "シミュレーション期間内の投与予定は終了しています。");
+      const mod = cur.slice();
+      for (let i = startIdx; i < SLOTS; i++) mod[i] = modDose;
+      const [evMod] = build(mod);
+      concMod = runSim(makeSim(weight, fitted), evMod, totalH, adj);
+      modSec.hidden = false;
+    } else {
+      modSec.hidden = true;
+      lastSuggest = null;
+    }
+
+    // ---- グラフ ----
+    const n = base.length, x = new Float64Array(n);
+    for (let i = 0; i < n; i++) x[i] = i / 1440;
+    const series = [{ x, y: base, name: "初期計画 (Initial Plan)", color: "gray", width: 2, dash: "2 3", opacity: 0.6 }];
+    if (measured > 0) {
+      series.push({ x, y: concFit, name: "入力値から予測 (Predicted from Input)", color: "orange", width: 2 });
+      series.push({ x, y: concMod, name: "修正プラン (" + modDose + "mg)", color: "green", width: 3 });
+      series.push({ x: [hdTimes[selIdx] / 1440], y: [measured], name: "実測値 (Measured)", type: "points", symbol: "x", color: "red", size: 14 });
+    }
+    const allLabels = sc.labels.concat([sc.nextLabel]), allOff = sc.offsets.concat([sc.nextOffset]);
+    NT.chart(NT.$("chart"), {
+      title: "Concentration vs Time", height: 450, xLabel: "Days", yLabel: "Concentration (µg/mL)",
+      xTicks: allOff.map((o, i) => ({ v: o, t: allLabels[i].replace("Day ", "D") })),
+      hoverX: (v) => "Day " + (Math.floor(v) + 1) + " " + String(Math.floor((v % 1) * 24)).padStart(2, "0") + ":" + String(Math.floor(((v * 24) % 1) * 60)).padStart(2, "0"),
+      yFmt: (v) => +v.toFixed(1) + "",
+      hbands: [{ y0: 10, y1: 20, color: "green", opacity: 0.1, label: "Target" }],
+      vbands: hdTimes.slice(0, -1).map((t) => ({ x0: t / 1440, x1: (t + hdMin) / 1440, color: "red", opacity: 0.1 })),
+      series,
+    });
+
+    let h = "";
+    if (measured > 0) {
+      h = alert("info", "📊 <b>解析結果:</b> 実測値 " + measured + " µg/mL に合わせるため、消失半減期を <b>" + f(fitted.T_half_off, 1) + " 時間</b> (初期値 " + init.T_half_off + " 時間) として計算しました。" +
+        (fitted.V1_per_kg !== init.V1_per_kg ? "<br>（半減期のみでは合わないため、V1 も " + f(fitted.V1_per_kg, 3) + " L/kg に補正）" : ""));
+    } else {
+      h = "<h4>📅 透析前トラフ予測値 (初期計画)</h4><div class='metrics' style='grid-template-columns:repeat(3,1fr)'>";
+      for (let i = 0; i < 6; i++) {
+        const idx = Math.trunc(hdTimes[i]);
+        h += metric(sc.labels[i], f(idx < base.length ? base[idx] : 0, 1));
+      }
+      h += "</div>";
+    }
+    NT.$("metrics").innerHTML = h;
+  }
+
+  NT.onInput(render);
+  document.addEventListener("DOMContentLoaded", render);
+})();
+</script>
+</body>
+</html>

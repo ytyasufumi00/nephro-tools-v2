@@ -1,0 +1,15 @@
+{
+  "name": "信州上田医療センター 腎臓内科 Clinical Suite",
+  "short_name": "Nephro Tools",
+  "description": "血液浄化・CKDリスク予測・薬物動態・電解質補正の臨床支援ツール集",
+  "lang": "ja",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#070b14",
+  "theme_color": "#070b14",
+  "icons": [
+    { "src": "img/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },
+    { "src": "img/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}

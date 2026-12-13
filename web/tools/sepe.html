@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SePE Sim Ver.2.5 信州上田医療センター腎臓内科</title>
+<link rel="stylesheet" href="../assets/common.css">
+<link rel="manifest" href="../manifest.webmanifest">
+<meta name="theme-color" content="#0b1424">
+<link rel="icon" href="../img/icon-192.png">
+<link rel="apple-touch-icon" href="../img/icon-192.png">
+<script src="../assets/common.js"></script>
+<script src="../assets/pwa.js" defer></script>
+</head>
+<body>
+<header class="topbar">
+  <a class="home" href="../index.html">← ホーム</a>
+  <div class="ttl">🧮 SePE Simulator Ver.2.5<small>選択的血漿交換療法 (Selective Plasma Exchange)</small></div>
+</header>
+
+<div class="app">
+  <aside class="side">
+    <button class="side-toggle" type="button"><span>⚙️ 1. 条件設定</span><span>▲ 閉じる</span></button>
+    <div class="side-body">
+      <h2>1. 条件設定</h2>
+      <details class="exp" open>
+        <summary>👤 患者データ (EPV計算用)</summary>
+        <div class="exp-body">
+          <div class="fld"><label for="weight">体重 (kg)</label><input id="weight" type="number" min="20" max="150" step="0.5" value="50"></div>
+          <div class="fld"><label for="height">身長 (cm) [任意]</label><input id="height" type="number" min="0" max="250" step="1" value="0">
+            <span class="help">入力なし(0)の場合は簡易式(70mL/kg)が適用されます。</span></div>
+          <div class="fld"><label for="hct">ヘマトクリット (%)</label><input id="hct" type="number" min="10" max="60" step="0.5" value="30"></div>
+          <div class="fld"><label for="alb">血清アルブミン (g/dL)</label><input id="alb" type="number" min="1" max="6" step="0.1" value="3.5"></div>
+        </div>
+      </details>
+      <details class="exp" open>
+        <summary>🎯 治療目標</summary>
+        <div class="exp-body">
+          <div class="fld"><label for="removal">病因物質の除去目標 (%)</label>
+            <div class="rng"><input id="removal" type="range" min="30" max="95" step="5" value="50"><output></output></div></div>
+          <div class="fld"><label for="qp">血漿流量 QP (mL/min)</label><input id="qp" type="number" min="10" max="60" step="5" value="30"></div>
+        </div>
+      </details>
+      <details class="exp" open>
+        <summary>⚖️ アルブミン収支設定</summary>
+        <div class="exp-body">
+          <div class="fld"><label for="balance">収支目標 (対喪失量 %)</label>
+            <div class="rng"><input id="balance" type="range" min="-10" max="20" step="1" value="5"><output></output></div>
+            <span class="help">予測喪失量に対して、何％上乗せして補充するか設定します。</span></div>
+        </div>
+      </details>
+      <details class="exp" open>
+        <summary>⚙️ 膜特性 (Evacure EC-4A10c)</summary>
+        <div class="exp-body">
+          <div class="alert info" style="font-size:.82rem">💡 <b>設定のポイント:</b><br>初期値はカタログ値のアルブミンSC=0.6と設定していますが、実際の治療(in vivo)では、タンパク付着(ファウリング)によりSCはカタログ値より低下する可能性があります。</div>
+          <div class="fld"><label for="scP">病因物質SC</label>
+            <div class="rng"><input id="scP" type="range" min="0" max="1" step="0.01" value="0.40"><output></output></div></div>
+          <div class="fld"><label for="scA">アルブミンSC</label>
+            <div class="rng"><input id="scA" type="range" min="0" max="1" step="0.01" value="0.60"><output></output></div></div>
+        </div>
+      </details>
+    </div>
+  </aside>
+
+  <main class="main">
+    <div id="result"></div>
+
+    <hr>
+    <h2>🖼️ 回路構成図</h2>
+    <img src="../img/circuit.webp" alt="SePE回路構成図" width="1400" height="832" loading="lazy">
+
+    <hr>
+    <h2>📊 治療経過シミュレーション</h2>
+    <div id="chart"></div>
+    <p class="caption" id="chartCap"></p>
+
+    <hr>
+    <h2>用語解説・計算根拠</h2>
+    <details class="exp" open>
+      <summary>1. 用語解説 (QP, SC, RC)</summary>
+      <div class="exp-body"><ul>
+        <li><b>QP (Plasma Flow Rate):</b> 血漿分離器（EC-4A10c）へ供給される血漿流量（mL/min）です。</li>
+        <li><b>ふるい係数 (SC, Sieving Coefficient):</b> 膜における物質の「通りやすさ」を示す指標です（0.0～1.0）。
+          <div class="formula">SC = C<sub>Filtrate</sub> / C<sub>Plasma</sub></div>
+          1.0に近いほど素通りし、0に近いほど阻止されます。SePEでは「病因物質は1.0に近く、アルブミンは0.6～0.7程度」の膜を使用します。</li>
+        <li><b>阻止率 (RC, Rejection Coefficient):</b> 膜が物質を「どれだけ通さないか」を示す指標です。RC = 1 − SC</li>
+        <li><b>排液中アルブミン濃度:</b> 膜を通過して廃棄される液体中のアルブミン濃度です。本システムでは 患者Alb × SC で計算します。</li>
+      </ul></div>
+    </details>
+    <details class="exp" open>
+      <summary>2. Evacure EC-4A10c におけるSC設定の根拠と調整</summary>
+      <div class="exp-body">
+        <p><b>カタログ値と臨床値の乖離（Safety Margin）</b><br>In vivo（実際の治療）では、タンパク質の付着や目詰まり（<b>ファウリング</b>）により、二次膜が形成され、実効SCはカタログ値よりも低下する傾向があります。</p>
+        <p><b>推奨される調整:</b></p>
+        <ul>
+          <li><b>病因物質SC:</b> 大きな物質ほどSCは小さくなり除去しづらくなります。＝目標除去率を達成するための必要な血漿処理量が増大します。（DFPPとは意味合いが逆になります）。初期値はエバキュアー4AのIgGに対するカタログ値 SC=0.4が入力されています。</li>
+          <li><b>アルブミンSC:</b> 大きい程アルブミンは失われ、アルブミンの必要補重量が増大します。治療経過によるファウリングで、カタログ値より低下する可能性があります。</li>
+        </ul>
+      </div>
+    </details>
+    <details class="exp" open>
+      <summary>3. 循環血漿量・必要処理量の計算根拠</summary>
+      <div class="exp-body">
+        <p><b>A. 予測循環血漿量 (EPV)</b></p>
+        <ul>
+          <li><b>小川の式:</b> <span class="formula" style="display:inline-block;margin:2px 0">BV(L) = 0.16874 × Height(m) + 0.05986 × Weight(kg) − 0.0305</span></li>
+          <li><b>血漿量:</b> <span class="formula" style="display:inline-block;margin:2px 0">EPV = BV × (1 − Hct/100)</span></li>
+        </ul>
+        <p><b>B. 必要な血漿処理量 (Required PV)</b></p>
+        <ul><li>病因物質は補充されないため、指数関数的に減少（Washout）します。
+          <div class="formula">V = − ln(1 − R) × EPV ÷ SC<sub>pathogen</sub></div></li></ul>
+        <p><b>C. アルブミン喪失量の予測</b></p>
+        <ul><li>アルブミンは補充液により濃度が維持される前提のため、処理量に比例して喪失します（線形モデル）。
+          <div class="formula">Loss (g) = 排液中濃度 (g/dL) × 処理量 (dL)</div></li></ul>
+      </div>
+    </details>
+  </main>
+</div>
+
+<script>
+(function () {
+  const { num, f, metric, alert } = NT;
+  const int = Math.trunc;
+
+  const RECIPES = [
+    { name: "Std-500", p_vol: 500, alb_btl: 1, vol: 550, alb_g: 10 },
+    { name: "Std-450", p_vol: 450, alb_btl: 1, vol: 500, alb_g: 10 },
+    { name: "Std-400", p_vol: 400, alb_btl: 1, vol: 450, alb_g: 10 },
+    { name: "Std-350", p_vol: 350, alb_btl: 1, vol: 400, alb_g: 10 },
+    { name: "Dbl-450", p_vol: 450, alb_btl: 2, vol: 550, alb_g: 20 },
+    { name: "Dbl-400", p_vol: 400, alb_btl: 2, vol: 500, alb_g: 20 },
+    { name: "Dbl-350", p_vol: 350, alb_btl: 2, vol: 450, alb_g: 20 },
+    { name: "Plain-500", p_vol: 500, alb_btl: 0, vol: 500, alb_g: 0 },
+    { name: "Plain-400", p_vol: 400, alb_btl: 0, vol: 400, alb_g: 0 },
+  ];
+
+  function simulate(p) {
+    let bv, method;
+    if (p.height > 0) {
+      const hm = p.height / 100.0;
+      bv = (0.16874 * hm + 0.05986 * p.weight - 0.0305) * 1000;
+      method = "小川の式 (日本人成人)";
+    } else {
+      bv = p.weight * 70;
+      method = "簡易式 (70mL/kg)";
+    }
+    const epv = bv * (1 - p.hct / 100);
+    const reqPv = p.scP > 0 ? (-Math.log(1 - p.removal / 100.0) * epv) / p.scP : 0;
+    const timeMin = p.qp > 0 ? reqPv / p.qp : 0;
+    const filtrateConc = p.alb * p.scA;
+    const baseLoss = (reqPv / 100.0) * filtrateConc;
+    const targetSupply = baseLoss * (1 + p.balance / 100.0);
+    return { epv, method, reqPv, timeMin, baseLoss, filtrateConc, targetSupply };
+  }
+
+  function optimizeRecipe(reqPv, targetSupply) {
+    const approx = int(reqPv / 500);
+    const plans = [];
+    for (let n = Math.max(1, approx - 2); n < approx + 4; n++) {
+      for (let i = 0; i < RECIPES.length; i++) {
+        for (let j = i; j < RECIPES.length; j++) {
+          const a = RECIPES[i], b = RECIPES[j];
+          for (let k = 0; k <= n; k++) {
+            const ca = k, cb = n - k;
+            const vol = a.vol * ca + b.vol * cb;
+            const alb = a.alb_g * ca + b.alb_g * cb;
+            const scoreG = Math.abs(alb - targetSupply) ** 2 * 50;
+            const dv = Math.abs(vol - reqPv);
+            const scoreV = 0.85 * reqPv <= vol && vol <= 1.25 * reqPv ? dv / 10 : dv * 10;
+            let sc = 0;
+            if (ca > 0 && cb > 0) sc += 50;
+            if (a.p_vol !== 500) sc += 5;
+            if (cb > 0 && b.p_vol !== 500) sc += 5;
+            plans.push({ a, ca, b, cb, total_g: alb, total_vol: vol, score: scoreG + scoreV + sc });
+          }
+        }
+      }
+    }
+    if (plans.length) {
+      plans.sort((x, y) => x.score - y.score); // 安定ソート（Python の sort と同順）
+      return plans[0];
+    }
+    const d = RECIPES[0], n = int(reqPv / 550) + 1;
+    return { a: d, ca: n, b: d, cb: 0, total_g: n * 10, total_vol: n * 550, score: 999 };
+  }
+
+  function planHtml(rec, count, label) {
+    const alb = rec.alb_btl > 0 ? "<b>" + rec.alb_btl + "本</b> (" + rec.alb_btl * 10 + "g)" : "なし";
+    return "<h4>" + label + ": " + rec.vol + "mL × <b>" + count + "回</b></h4><ul><li><b>細胞外液:</b> 500mLバッグのうち <b>" + rec.p_vol + "mL</b> を使用</li><li><b>20%アルブミン 50ml:</b> " + alb + " 添加</li></ul>";
+  }
+
+  function render() {
+    const p = {
+      weight: num("weight"), height: num("height"), hct: num("hct"), alb: num("alb"),
+      removal: num("removal"), qp: num("qp"), balance: num("balance"), scP: num("scP"), scA: num("scA"),
+    };
+    const s = simulate(p);
+    const best = optimizeRecipe(s.reqPv, s.targetSupply);
+    const vol = best.total_vol, supplied = best.total_g;
+    const replConc = vol > 0 ? (supplied / vol) * 100 : 0;
+    const diff = supplied - s.baseLoss;
+
+    let h = "";
+    if (diff < -20) h += alert("error", "⚠️ 警告: アルブミンが大幅に不足します (" + int(diff) + "g)。スライダー設定を上げてください。");
+    else if (diff > 30) h += alert("warning", "⚠️ 警告: アルブミンが過剰です (+" + int(diff) + "g)。スライダー設定を下げてください。");
+
+    h += "<h2 style='margin-top:.2em'>2. シミュレーション結果</h2>";
+    h += '<div class="metrics">' +
+      metric("予測循環血漿量 (EPV)", int(s.epv) + " mL", "▲ " + s.method, "up") +
+      metric("治療時間", int(s.timeMin) + " 分", "▲ QP: " + p.qp.toFixed(1) + " mL/min", "up") +
+      metric("必要処理量 (" + p.removal + "%除去)", int(s.reqPv) + " mL", "▲ " + f(s.reqPv / s.epv, 2) + " PV", "down") +
+      metric("予想Alb喪失量", f(s.baseLoss, 1) + " g", "▲ 廃液中濃度: " + f(s.filtrateConc, 2) + "g/dL", "down") +
+      metric("排液中アルブミン濃度", f(s.filtrateConc, 2) + " g/dL", "▲ 患者Alb " + p.alb + " × SC " + p.scA, "up") +
+      metric("補充液アルブミン濃度 (平均)", f(replConc, 2) + " g/dL", "▲ 総Alb " + supplied + "g / " + vol + "mL", "up") +
+      "</div><hr>";
+
+    const off = diff < -20 || diff > 30;
+    const di = int(diff);
+    h += '<div class="grid-1-2"><div><h3>⚖️ アルブミン収支</h3>' +
+      metric("収支結果", (di >= 0 ? "+" : "") + di + " g", "▲ 目標:" + f(s.targetSupply, 1) + "g → 採用:" + int(supplied) + "g", off ? "" : "up") +
+      "<ul><li><b>補充:</b> " + supplied + " g</li><li><b>喪失:</b> " + f(s.baseLoss, 1) + " g</li><li><b>設定目標:</b> " + (p.balance >= 0 ? "+" : "") + p.balance + "%</li></ul></div>";
+    h += "<div><h3>📋 最適化補充液プラン</h3>";
+    if (best.ca > 0) h += planHtml(best.a, best.ca, "🅰️ パターンA");
+    if (best.cb > 0) h += planHtml(best.b, best.cb, "🅱️ パターンB");
+    h += alert("info", "<b>合計準備数</b><ul style='margin:.3em 0'><li>細胞外液 (500mL): <b>" + (best.ca + best.cb) + "</b> 袋</li><li>20%アルブミン 50ml: <b>" + (best.ca * best.a.alb_btl + best.cb * best.b.alb_btl) + "</b> 本</li><li>総液量: <b>" + vol + "</b> mL</li></ul>");
+    h += "</div></div>";
+    NT.$("result").innerHTML = h;
+
+    // ---- グラフ ----
+    const steps = 100, xmax = Math.max(s.reqPv * 1.5, s.epv * 3.0);
+    const x = [], yR = [], yA = [];
+    for (let i = 0; i < steps; i++) {
+      const v = (xmax * i) / (steps - 1);
+      x.push(v);
+      yR.push(100 * (1 - Math.exp((-v * p.scP) / s.epv)));
+      yA.push((v / 100.0) * s.filtrateConc);
+    }
+    NT.chart(NT.$("chart"), {
+      height: 400, xLabel: "血漿処理量 (mL)", yLabel: "値 (%, g)",
+      xFmt: (v) => Math.round(v).toLocaleString("en-US"), hoverX: (v) => "血漿処理量 " + Math.round(v).toLocaleString("en-US") + " mL",
+      series: [
+        { x, y: yA, name: "アルブミン喪失量 (g)", color: "#4c78a8", width: 2.5, hoverFmt: (v) => v.toFixed(1) + " g" },
+        { x, y: yR, name: "病因物質 除去率 (%)", color: "#f58518", width: 2.5, hoverFmt: (v) => v.toFixed(1) + " %" },
+        { x: [s.reqPv], y: [p.removal], name: "目標達成点", type: "points", color: "#c1121f", size: 10, hoverFmt: (v) => v.toFixed(1) + " %" },
+      ],
+    });
+    NT.$("chartCap").textContent = "ℹ️ 目標達成ポイント: " + int(s.reqPv) + " mL 処理時 (除去率 " + p.removal + "%)";
+  }
+
+  NT.onInput(render);
+  document.addEventListener("DOMContentLoaded", render);
+})();
+</script>
+</body>
+</html>
